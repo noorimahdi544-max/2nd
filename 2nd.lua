@@ -513,6 +513,7 @@ local function Label(parent, text, size, color, font)
     l.Parent = parent
     return l
 end
+
 local function Button(parent, text, height)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, 0, 0, height or 32)
@@ -521,11 +522,75 @@ local function Button(parent, text, height)
     b.TextColor3 = Color3.fromRGB(235, 235, 240)
     b.TextSize = 10
     b.Font = Enum.Font.GothamSemibold
-    b.AutoButtonColor = true
+    b.AutoButtonColor = false
+    b.Active = true
+    b.Selectable = false
     b.Parent = parent
     Corner(b, 6)
-    return b
+
+    local proxy = Instance.new("BindableEvent")
+    proxy.Name = "_ActivatedProxy"
+    proxy.Parent = b
+
+    local baseColor = b.BackgroundColor3
+    local pressing = false
+    local pressStart = nil
+    local lastFire = 0
+
+    local function fire()
+        local now = os.clock()
+        if now - lastFire < 0.05 then return end
+        lastFire = now
+        proxy:Fire()
+    end
+
+    b.MouseButton1Down:Connect(function()
+        pressing = true
+        pressStart = os.clock()
+        b.BackgroundColor3 = baseColor:Lerp(Color3.new(1, 1, 1), 0.15)
+    end)
+
+    b.MouseButton1Up:Connect(function()
+        b.BackgroundColor3 = baseColor
+        pressing = false
+        pressStart = nil
+    end)
+
+    b.MouseLeave:Connect(function()
+        b.BackgroundColor3 = baseColor
+        pressing = false
+        pressStart = nil
+    end)
+
+    b.MouseButton1Click:Connect(fire)
+    b.TouchTap:Connect(function()
+        b.BackgroundColor3 = baseColor
+        fire()
+    end)
+
+    return setmetatable({
+        __btn = b,
+        Activated = proxy.Event,
+        _raw = b,
+    }, {
+        __index = function(t, k)
+            if k == "Activated" then return rawget(t, "Activated") end
+            if k == "__btn" or k == "_raw" then return rawget(t, k) end
+            local raw = rawget(t, "_raw")
+            local v = raw and raw[k]
+            if type(v) == "function" then
+                return function(_, ...) return v(raw, ...) end
+            end
+            return v
+        end,
+        __newindex = function(t, k, v)
+            if k == "Activated" then return end
+            local raw = rawget(t, "_raw")
+            if raw then raw[k] = v end
+        end,
+    })
 end
+
 local function Input(parent, placeholder, defaultValue)
     local box = Instance.new("TextBox")
     box.Size = UDim2.new(1, 0, 0, 32)
@@ -1550,41 +1615,65 @@ FloatingStroke.Color = Color3.fromRGB(255, 35, 50)
 FloatingStroke.Thickness = 2
 FloatingStroke.Parent = FloatingButton
 
-local fbDragging, fbDragInput, fbDragStart, fbStartPos
+local fbDragging = false
+local fbDragInput = nil
+local fbDragStart = nil
+local fbStartPos = nil
+local fbOrigin = nil
+local fbPressStart = nil
+local fbPressing = false
+
 FloatingButton.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        fbDragging = true; fbDragInput = input; fbDragStart = input.Position; fbStartPos = FloatingButton.Position
-    end
-end)
-FloatingButton.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
         fbDragInput = input
+        fbDragStart = input.Position
+        fbStartPos = FloatingButton.Position
+        fbOrigin = input.Position
+        fbDragging = false
+        fbPressing = true
+        fbPressStart = os.clock()
     end
-end)
-UserInputService.InputChanged:Connect(function(input)
-    if fbDragging and input == fbDragInput then
-        local delta = input.Position - fbDragStart
-        FloatingButton.Position = UDim2.new(fbStartPos.X.Scale, fbStartPos.X.Offset + delta.X,
-                                            fbStartPos.Y.Scale, fbStartPos.Y.Offset + delta.Y)
-    end
-end)
-UserInputService.InputEnded:Connect(function(input)
-    if input == fbDragInput then fbDragging = false; fbDragInput = nil end
 end)
 
-local minimized = false
-local fbClickStart
-FloatingButton.MouseButton1Down:Connect(function() fbClickStart = os.clock() end)
-FloatingButton.MouseButton1Click:Connect(function()
-    if fbClickStart and (os.clock() - fbClickStart) < 0.3 then
-        Window.Visible = not Window.Visible
-        if Window.Visible then
-            Window.Size = minimized and UDim2.fromOffset(CurrentWidth, 48) or UDim2.fromOffset(CurrentWidth, CurrentHeight)
+FloatingButton.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        if fbDragInput and input == fbDragInput then
+            local delta = input.Position - fbDragStart
+            if not fbDragging and (input.Position - fbOrigin).Magnitude > 4 then
+                fbDragging = true
+            end
+            if fbDragging then
+                FloatingButton.Position = UDim2.new(fbStartPos.X.Scale, fbStartPos.X.Offset + delta.X,
+                                                    fbStartPos.Y.Scale, fbStartPos.Y.Offset + delta.Y)
+            end
         end
-        FloatingStroke.Color = Window.Visible and Accent or Color3.fromRGB(80, 80, 90)
-        FloatingButton.BackgroundColor3 = Window.Visible and Color3.fromRGB(22, 22, 29) or Color3.fromRGB(40, 40, 50)
     end
-    fbClickStart = nil
+end)
+
+FloatingButton.MouseButton1Up:Connect(function()
+    local dur = fbPressStart and (os.clock() - fbPressStart) or 0
+    local wasDragging = fbDragging
+    fbDragging = false
+    fbDragInput = nil
+    fbPressing = false
+    fbPressStart = nil
+    if wasDragging then return end
+    if dur > 0.6 then return end
+    Window.Visible = not Window.Visible
+    if Window.Visible then
+        Window.Size = minimized and UDim2.fromOffset(CurrentWidth, 48) or UDim2.fromOffset(CurrentWidth, CurrentHeight)
+    end
+    FloatingStroke.Color = Window.Visible and Accent or Color3.fromRGB(80, 80, 90)
+    FloatingButton.BackgroundColor3 = Window.Visible and Color3.fromRGB(22, 22, 29) or Color3.fromRGB(40, 40, 50)
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input == fbDragInput then
+        fbDragging = false
+        fbDragInput = nil
+        fbPressing = false
+        fbPressStart = nil
+    end
 end)
 
 table.insert(Hooks.Recolor, function(accent)
@@ -1594,6 +1683,7 @@ table.insert(Hooks.Recolor, function(accent)
     end
 end)
 
+local minimized = false
 MinimizeButton.Activated:Connect(function()
     minimized = not minimized
     Sidebar.Visible = not minimized
