@@ -60,9 +60,7 @@ local R6Bones = { {"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"
 
 local CurrentTarget = "ALL"
 local SpectatingPlayer = nil
-local SpectatePos = Vector3.new(0, 10, 0)
-local SpectateRotX, SpectateRotY = 0, 0
-local KeysPressed = {}
+local SpectateYaw, SpectatePitch, SpectateDistance = 0, 0.3, 12
 
 local Running, FPSValue, FrameCount, FPSTimer = true, 0, 0, 0
 local Connections = {}
@@ -247,7 +245,6 @@ end
 -- ===== WEAPON/TOOL DETECTION (Strictly Tools Only) =====
 local ItemHighlights = {}
 local function IsWeaponOrTool(obj)
-	-- ONLY highlight actual Roblox Tools. This prevents random blocks/props from lighting up.
 	return obj:IsA("Tool")
 end
 local function AddItemHighlight(obj)
@@ -321,11 +318,8 @@ local function RefreshPlayers()
 			MiniBtn("Teleport", Accent, function() if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then LocalPlayer.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0) end; PlayClick() end)
 			MiniBtn("Spectate", Color3.fromRGB(65, 145, 255), function() 
 				SpectatingPlayer = player; SpectateExitBtn.Visible = true; 
-				cam.CameraType = Enum.CameraType.Scriptable;
-				if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-					SpectatePos = player.Character.HumanoidRootPart.Position + Vector3.new(0, 5, 10)
-					SpectateRotX, SpectateRotY = 0, 0
-				end
+				cam.CameraType = Enum.CameraType.Scriptable
+				SpectateYaw = 0; SpectatePitch = 0.3; SpectateDistance = 12
 				PlayClick() 
 			end)
 			MiniBtn("Copy ID", Color3.fromRGB(100, 100, 110), function() pcall(setclipboard, tostring(player.UserId)); PlayClick() end)
@@ -444,30 +438,23 @@ Connect(RunService.RenderStepped, function(dt)
 		if closestPlayer then CurrentTarget = closestPlayer.UserId end
 	end
 
-	-- TRUE FREECAM SPECTATE (Normal Roblox-like swiping and moving)
+	-- ===== SMOOTH ORBIT SPECTATE CAMERA =====
 	if SpectatingPlayer then
-		local targetRoot = SpectatingPlayer.Character and SpectatingPlayer.Character:FindFirstChild("HumanoidRootPart")
-		
-		-- Calculate camera CFrame based on rotation
-		local camCFrame = CFrame.new(SpectatePos) * CFrame.Angles(0, SpectateRotX, 0) * CFrame.Angles(SpectateRotY, 0, 0)
-		
-		-- Movement relative to camera look direction
-		local moveDir = Vector3.new(0,0,0)
-		if KeysPressed["W"] then moveDir = moveDir + Vector3.new(0,0,-1) end
-		if KeysPressed["S"] then moveDir = moveDir + Vector3.new(0,0,1) end
-		if KeysPressed["A"] then moveDir = moveDir + Vector3.new(-1,0,0) end
-		if KeysPressed["D"] then moveDir = moveDir + Vector3.new(1,0,0) end
-		if KeysPressed["Space"] then moveDir = moveDir + Vector3.new(0,1,0) end
-		if KeysPressed["LeftShift"] then moveDir = moveDir + Vector3.new(0,-1,0) end
-
-		local worldMove = camCFrame:VectorToWorldSpace(moveDir)
-		if moveDir.Magnitude > 0 then
-			SpectatePos = SpectatePos + worldMove.Unit * 60 * dt -- Move speed 60
+		local targetChar = SpectatingPlayer.Character
+		local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+		if targetRoot then
+			local targetPos = targetRoot.Position
+			local offset = Vector3.new(
+				math.cos(SpectatePitch) * math.sin(SpectateYaw) * SpectateDistance,
+				math.sin(SpectatePitch) * SpectateDistance + 2,
+				math.cos(SpectatePitch) * math.cos(SpectateYaw) * SpectateDistance
+			)
+			cam.CFrame = CFrame.new(targetPos + offset, targetPos + Vector3.new(0, 2, 0))
 		end
-
-		cam.CFrame = camCFrame
 	else
-		cam.CameraType = Enum.CameraType.Custom
+		if cam.CameraType ~= Enum.CameraType.Custom then
+			cam.CameraType = Enum.CameraType.Custom
+		end
 	end
 
 	local closestAlertPlayer, closestAlertDist = nil, math.huge
@@ -606,23 +593,18 @@ Connect(RunService.RenderStepped, function(dt)
 	end
 end)
 
--- ===== INPUT HANDLING (Spectate & Keys) =====
+-- ===== INPUT HANDLING =====
 Connect(UserInputService.InputChanged, function(input)
 	if SpectatingPlayer and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		SpectateRotX = SpectateRotX - input.Delta.X * 0.005
-		SpectateRotY = math.clamp(SpectateRotY - input.Delta.Y * 0.005, -1.5, 1.5)
+		SpectateYaw = SpectateYaw - input.Delta.X * 0.005
+		SpectatePitch = math.clamp(SpectatePitch + input.Delta.Y * 0.005, -1.5, 1.5)
 	end
 end)
 
 Connect(UserInputService.InputBegan, function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.Backspace and SpectatingPlayer then SpectatingPlayer = nil; SpectateExitBtn.Visible = false; cam.CameraType = Enum.CameraType.Custom; PlayClick(); return end
-	
 	if input.UserInputType == Enum.UserInputType.Keyboard then
-		local key = input.KeyCode.Name
-		if key == "W" or key == "A" or key == "S" or key == "D" or key == "Space" or key == "LeftShift" then
-			KeysPressed[key] = true
-		end
 		if ListeningFor then
 			Keybinds[ListeningFor] = (input.KeyCode == Enum.KeyCode.Escape) and false or input.KeyCode
 			for _, act in ipairs(KeybindActions) do if act.id == ListeningFor then KeybindButtons[ListeningFor].Text = "  " .. act.label .. ": " .. (Keybinds[ListeningFor] and Keybinds[ListeningFor].Name or "NONE") end end
@@ -633,15 +615,6 @@ Connect(UserInputService.InputBegan, function(input, gameProcessed)
 				if actionId == "ToggleMenu" then Window.Visible = not Window.Visible
 				elseif Settings[actionId] ~= nil then Settings[actionId] = not Settings[actionId]; PlayClick() end
 			end
-		end
-	end
-end)
-
-Connect(UserInputService.InputEnded, function(input)
-	if input.UserInputType == Enum.UserInputType.Keyboard then
-		local key = input.KeyCode.Name
-		if key == "W" or key == "A" or key == "S" or key == "D" or key == "Space" or key == "LeftShift" then
-			KeysPressed[key] = false
 		end
 	end
 end)
