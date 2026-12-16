@@ -29,6 +29,8 @@ local Defaults = {
 	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
 	DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
 	NoFallDamage = false, PlayerChams = false, ShowToasts = true,
+	-- NEW FEATURES
+	AutoHighlightNearest = false, AutoTracerNearest = false, BackpackESP = false,
 }
 local Settings = {}
 for k, v in pairs(Defaults) do Settings[k] = v end
@@ -118,10 +120,10 @@ local function Label(parent, text, size, color, font)
 	l.TextColor3 = color or Color3.new(1, 1, 1); l.Font = font or Enum.Font.GothamMedium; l.Parent = parent; return l
 end
 
--- ===== TOAST NOTIFICATION SYSTEM =====
+-- ===== SMOOTH TOAST NOTIFICATIONS =====
 local ToastFrame = Instance.new("Frame")
-ToastFrame.Size = UDim2.fromOffset(300, 40)
-ToastFrame.Position = UDim2.new(0.5, 0, 0, 40)
+ToastFrame.Size = UDim2.fromOffset(240, 36)
+ToastFrame.Position = UDim2.new(0.5, 0, 0, 20)
 ToastFrame.AnchorPoint = Vector2.new(0.5, 0)
 ToastFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 ToastFrame.BackgroundTransparency = 1
@@ -129,21 +131,25 @@ ToastFrame.BorderSizePixel = 0
 ToastFrame.Visible = false
 ToastFrame.ZIndex = 100
 ToastFrame.Parent = Overlay
-Corner(ToastFrame, 8)
+Corner(ToastFrame, 10)
 Stroke(ToastFrame, Accent, 1)
 
-local ToastLabel = Label(ToastFrame, "", 13, Color3.new(1,1,1), Enum.Font.GothamBold)
+local ToastLabel = Label(ToastFrame, "", 12, Color3.new(1,1,1), Enum.Font.GothamBold)
 ToastLabel.Size = UDim2.new(1, -20, 1, 0)
 ToastLabel.Position = UDim2.fromOffset(10, 0)
 ToastLabel.TextXAlignment = Enum.TextXAlignment.Center
 
 local ToastEndTime = 0
+local ToastAnimating = false
 local function ShowToast(msg)
 	if not Settings.ShowToasts then return end
 	ToastLabel.Text = msg
 	ToastFrame.Visible = true
-	ToastEndTime = os.clock() + 2.5
-	TweenService:Create(ToastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = UDim2.new(0.5, 0, 0, 70), BackgroundTransparency = 0.1}):Play()
+	ToastEndTime = os.clock() + 1.5
+	ToastAnimating = false
+	TweenService:Create(ToastFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0.5, 0, 0, 60), BackgroundTransparency = 0.15
+	}):Play()
 end
 
 local function CreateToggle(parent, labelText, key)
@@ -264,10 +270,13 @@ local function GetRadarBlip(userId)
 	local dot = Instance.new("Frame"); dot.AnchorPoint = Vector2.new(0.5, 0.5); dot.Size = UDim2.fromOffset(6, 6); dot.BorderSizePixel = 0; dot.ZIndex = 4; dot.Visible = false; dot.Parent = RadarFrame; Corner(dot, 99)
 	local glow = Instance.new("UIStroke"); glow.Color = Accent; glow.Thickness = 2; glow.Transparency = 0.5; glow.Parent = dot; RadarBlips[userId] = dot; return dot
 end
+
+-- ===== SMOOTH DIRECTIONAL ARROW =====
 local ArrowContainer = Instance.new("Frame"); ArrowContainer.Size = UDim2.fromScale(1, 1); ArrowContainer.BackgroundTransparency = 1; ArrowContainer.Parent = Overlay
-local TargetArrow = Instance.new("Frame"); TargetArrow.BackgroundTransparency = 1; TargetArrow.Size = UDim2.fromOffset(44, 44); TargetArrow.AnchorPoint = Vector2.new(0.5, 0.5); TargetArrow.Visible = false; TargetArrow.Parent = ArrowContainer
-local taBody = Instance.new("Frame"); taBody.Size = UDim2.fromOffset(24, 8); taBody.Position = UDim2.new(0, 2, 0.5, -4); taBody.BackgroundColor3 = Accent; taBody.BorderSizePixel = 0; taBody.Parent = TargetArrow; Corner(taBody, 3)
-local taHead = Instance.new("Frame"); taHead.Size = UDim2.fromOffset(12, 12); taHead.Position = UDim2.new(0, 24, 0.5, -6); taHead.Rotation = 45; taHead.BackgroundColor3 = Accent; taHead.BorderSizePixel = 0; taHead.Parent = TargetArrow; Corner(taHead, 2)
+local TargetArrow = Instance.new("Frame"); TargetArrow.BackgroundTransparency = 1; TargetArrow.Size = UDim2.fromOffset(40, 40); TargetArrow.AnchorPoint = Vector2.new(0.5, 0.5); TargetArrow.Visible = false; TargetArrow.Parent = ArrowContainer
+local taBody = Instance.new("Frame"); taBody.Size = UDim2.fromOffset(20, 6); taBody.Position = UDim2.new(0, 0, 0.5, -3); taBody.BackgroundColor3 = Accent; taBody.BorderSizePixel = 0; taBody.Parent = TargetArrow; Corner(taBody, 3)
+local taHead = Instance.new("Frame"); taHead.Size = UDim2.fromOffset(10, 10); taHead.Position = UDim2.new(0, 18, 0.5, -5); taHead.Rotation = 45; taHead.BackgroundColor3 = Accent; taHead.BorderSizePixel = 0; taHead.Parent = TargetArrow; Corner(taHead, 2)
+local currentArrowRot = 0
 
 -- ===== WEAPON/TOOL DETECTION =====
 local ItemHighlights = {}
@@ -364,8 +373,9 @@ local function RefreshPlayers()
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
-CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Strict Weapons)", "ItemESP")
-CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Nearest)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
+CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Dropped)", "ItemESP")
+CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Nearest)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held)", "WeaponESP"); CreateToggle(VisualsPage, "Backpack ESP", "BackpackESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
+CreateSection(VisualsPage, "AUTO FEATURES"); CreateToggle(VisualsPage, "Auto Highlight Nearest", "AutoHighlightNearest"); CreateToggle(VisualsPage, "Auto Tracer Nearest", "AutoTracerNearest")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
@@ -441,10 +451,12 @@ Connect(RunService.RenderStepped, function(dt)
 	if wantFOV ~= lastFOV then cam.FieldOfView = wantFOV; lastFOV = wantFOV end
 
 	-- Toast Dismiss Logic
-	if ToastFrame.Visible and os.clock() > ToastEndTime then
-		TweenService:Create(ToastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Position = UDim2.new(0.5, 0, 0, 40), BackgroundTransparency = 1}):Play()
-		task.delay(0.2, function() ToastFrame.Visible = false end)
-		ToastEndTime = 0
+	if ToastFrame.Visible and os.clock() > ToastEndTime and not ToastAnimating then
+		ToastAnimating = true
+		TweenService:Create(ToastFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Position = UDim2.new(0.5, 0, 0, 20), BackgroundTransparency = 1
+		}):Play()
+		task.delay(0.3, function() ToastFrame.Visible = false; ToastAnimating = false end)
 	end
 
 	CrosshairFrame.Visible = Settings.Crosshair
@@ -525,34 +537,44 @@ Connect(RunService.RenderStepped, function(dt)
 	local camFwd = cam.CFrame.LookVector
 	local camRight = cam.CFrame.RightVector
 
-	-- Directional arrow: ALWAYS targets the NEAREST player, ignoring manual selection
-	TargetArrow.Visible = false
-	if Settings.DirectionalArrows and myRoot then
-		local nearestPlayer, nearestDist = nil, math.huge
-		for _, player in ipairs(Players:GetPlayers()) do
-			if player ~= LocalPlayer then
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if root then
-					local dist = (root.Position - myRoot.Position).Magnitude
-					if dist < nearestDist then nearestDist = dist; nearestPlayer = player end
+	-- Find nearest player for Auto Features & Arrow
+	local nearestPlayer, nearestDist = nil, math.huge
+	if Settings.AutoHighlightNearest or Settings.AutoTracerNearest or Settings.DirectionalArrows then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer then
+				local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if r and myRoot then
+					local d = (r.Position - myRoot.Position).Magnitude
+					if d < nearestDist then nearestDist = d; nearestPlayer = p end
 				end
 			end
 		end
+	end
 
-		if nearestPlayer then
-			local tRoot = nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
-			if tRoot then
-				local _, onScreen = cam:WorldToViewportPoint(tRoot.Position)
-				if not onScreen then
-					local toTarget = tRoot.Position - camPos
-					local dotF = toTarget:Dot(camFwd)
-					local dotR = toTarget:Dot(camRight)
-					local bearing = math.deg(math.atan2(dotR, dotF))
-					TargetArrow.Visible = true
-					TargetArrow.Position = UDim2.fromOffset(vpSize.X / 2, vpSize.Y - 50)
-					TargetArrow.Rotation = bearing - 90
-					taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent
-				end
+	-- Smooth Directional Arrow
+	TargetArrow.Visible = false
+	if Settings.DirectionalArrows and nearestPlayer then
+		local tRoot = nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if tRoot then
+			local _, onScreen = cam:WorldToViewportPoint(tRoot.Position)
+			if not onScreen then
+				local toTarget = tRoot.Position - camPos
+				local dotF = toTarget:Dot(camFwd)
+				local dotR = toTarget:Dot(camRight)
+				local targetRot = math.deg(math.atan2(dotR, dotF)) - 90
+				
+				-- Smooth angle interpolation
+				local diff = targetRot - currentArrowRot
+				while diff > 180 do diff = diff - 360 end
+				while diff < -180 do diff = diff + 360 end
+				currentArrowRot = currentArrowRot + diff * math.clamp(dt * 12, 0, 1)
+
+				TargetArrow.Visible = true
+				TargetArrow.Position = UDim2.fromOffset(vpSize.X / 2, vpSize.Y - 60)
+				TargetArrow.Rotation = currentArrowRot
+				taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent
+			else
+				currentArrowRot = 0 -- Reset when on screen
 			end
 		end
 	end
@@ -573,14 +595,18 @@ Connect(RunService.RenderStepped, function(dt)
 				end
 
 				local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
+				local isNearest = (player == nearestPlayer)
 				local color = isTarget and HighlightColor or Accent
 
-				if Settings.PlayerChams then
+				-- Chams Logic (Manual + Auto Highlight Nearest)
+				if Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) then
 					if not entry.cham or not entry.cham.Parent then
 						entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char
 						entry.chamColor = nil
 					end
-					if entry.chamColor ~= color then entry.cham.FillColor = color; entry.chamColor = color end
+					local finalColor = color
+					if Settings.AutoHighlightNearest and isNearest and not isTarget then finalColor = HighlightColor end
+					if entry.chamColor ~= finalColor then entry.cham.FillColor = finalColor; entry.chamColor = finalColor end
 				else
 					if entry.cham then if entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; entry.chamColor = nil end
 				end
@@ -623,23 +649,39 @@ Connect(RunService.RenderStepped, function(dt)
 					entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio)
 				end
 
+				-- Weapon & Backpack ESP
 				local weaponName = entry.weaponName
-				if Settings.WeaponESP then
+				local backpackNames = entry.backpackNames
+				if Settings.WeaponESP or Settings.BackpackESP then
 					entry.weaponTime = entry.weaponTime + dt
 					if entry.weaponTime >= 0.25 then
 						entry.weaponTime = 0
-						local tool = char:FindFirstChildOfClass("Tool")
-						if not tool then local bp = player:FindFirstChildOfClass("Backpack"); if bp then tool = bp:FindFirstChildOfClass("Tool") end end
-						entry.weaponName = tool and tool.Name or nil
+						if Settings.WeaponESP then
+							local tool = char:FindFirstChildOfClass("Tool")
+							entry.weaponName = tool and tool.Name or nil
+						else entry.weaponName = nil end
+						
+						if Settings.BackpackESP then
+							local bp = player:FindFirstChildOfClass("Backpack")
+							local bpTools = {}
+							if bp then
+								for _, t in ipairs(bp:GetChildren()) do
+									if t:IsA("Tool") then table.insert(bpTools, t.Name) end
+								end
+							end
+							entry.backpackNames = #bpTools > 0 and table.concat(bpTools, ", ") or nil
+						else entry.backpackNames = nil end
 					end
 					weaponName = entry.weaponName
-				else entry.weaponName = nil end
+					backpackNames = entry.backpackNames
+				else entry.weaponName = nil; entry.backpackNames = nil end
 
 				local lines = {}
 				if Settings.Names then table.insert(lines, player.DisplayName) end
 				if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end
 				if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end
 				if weaponName then table.insert(lines, "[ " .. weaponName .. " ]") end
+				if backpackNames then table.insert(lines, "BP: " .. backpackNames) end
 				if Settings.Distance then local dVal = (Settings.DistanceUnit == "METERS") and (distStuds * 0.28) or distStuds; local distText = dVal >= 1000 and string.format("%dk", math.floor(dVal / 1000)) or (dVal >= 100 and string.format("%d", math.floor(dVal)) or string.format("%.1f", dVal)); table.insert(lines, distText .. " " .. ((Settings.DistanceUnit == "METERS") and "m" or "st")) end
 				if Settings.SpeedESP then local vel = root.Velocity; table.insert(lines, string.format("%.0f st/s", math.sqrt(vel.X * vel.X + vel.Z * vel.Z))) end
 				entry.infoLabel.Visible = (#lines > 0)
@@ -649,7 +691,13 @@ Connect(RunService.RenderStepped, function(dt)
 
 				if Settings.HeadDots and head then local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position); if headOnScreen and headScreen.Z > 0 then entry.headDot.Visible = true; entry.headDot.Size = UDim2.fromOffset(Settings.HeadDotSize, Settings.HeadDotSize); entry.headDot.Position = UDim2.fromOffset(headScreen.X, headScreen.Y); entry.headDot.BackgroundColor3 = color else entry.headDot.Visible = false end else entry.headDot.Visible = false end
 
-				if Settings.Lines then local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y); DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, color, Settings.TracerTransparency) else entry.tracer.Visible = false end
+				-- Tracer Logic (Manual + Auto Tracer Nearest)
+				if Settings.Lines or (Settings.AutoTracerNearest and isNearest) then
+					local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y)
+					local tracerColor = color
+					if Settings.AutoTracerNearest and isNearest and not Settings.TargetHighlight then tracerColor = HighlightColor end
+					DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, tracerColor, Settings.TracerTransparency)
+				else entry.tracer.Visible = false end
 
 				for _, bLine in ipairs(entry.boneLines) do bLine.Visible = false end
 				if Settings.Skeleton then
