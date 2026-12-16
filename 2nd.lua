@@ -317,7 +317,7 @@ local function RefreshPlayers()
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
-CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Floor/Map)", "ItemESP")
+CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Weapons Only)", "ItemESP")
 CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
@@ -443,9 +443,22 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 end
 
 -- ==========================================
--- UPGRADED ITEM ESP (Detects items on floor/map)
+-- FIXED ITEM ESP (Only Weapons/Tools, No Blocks/Props)
 -- ==========================================
 local ItemHighlights = {}
+
+-- This function strictly checks if an object is an actual weapon/tool
+local function IsWeaponOrTool(obj)
+	if obj:IsA("Tool") then return true end
+	if obj:IsA("Model") then
+		-- If it contains a real Tool inside it
+		if obj:FindFirstChildOfClass("Tool") then return true end
+		-- If it has a Handle AND a Grip (Grip is unique to Tools, prevents doors/chairs from being highlighted)
+		if obj:FindFirstChild("Handle") and obj:FindFirstChild("Grip") then return true end
+	end
+	return false
+end
+
 local function AddItemHighlight(obj)
 	if not ItemHighlights[obj] then 
 		local highlight = Instance.new("Highlight")
@@ -461,15 +474,13 @@ end
 -- Initial Scan (Runs in background to prevent lag)
 task.spawn(function()
 	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle")) then
-			AddItemHighlight(obj)
-		end
+		if IsWeaponOrTool(obj) then AddItemHighlight(obj) end
 	end
 end)
 
--- Live Scan (Catches items dropped after script loads)
+-- Live Scan (Catches weapons dropped after script loads)
 workspace.DescendantAdded:Connect(function(obj) 
-	if Settings.ItemESP and (obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle"))) then 
+	if Settings.ItemESP and IsWeaponOrTool(obj) then 
 		AddItemHighlight(obj) 
 	end 
 end)
