@@ -150,6 +150,51 @@ Overlay.Name, Overlay.ResetOnSpawn, Overlay.IgnoreGuiInset, Overlay.DisplayOrder
 Overlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Overlay.Parent = PlayerGui
 
+-- ==========================================
+-- GLOBAL BACKGROUND (Full Screen)
+-- ==========================================
+local BgImage = Instance.new("ImageLabel")
+BgImage.Size = UDim2.fromScale(1, 1)
+BgImage.BackgroundTransparency = 1
+BgImage.ZIndex = 0
+BgImage.Active = false -- Allows clicks to pass through to the game
+BgImage.ScaleType = Enum.ScaleType.Crop
+BgImage.Parent = Overlay
+
+local BgVideo = Instance.new("VideoFrame")
+BgVideo.Size = UDim2.fromScale(1, 1)
+BgVideo.BackgroundTransparency = 1
+BgVideo.ZIndex = 0
+BgVideo.Active = false
+BgVideo.Parent = Overlay
+
+local function UpdateBackground()
+	local asset = ResolveBgAsset(Settings.BgAssetId)
+	
+	BgImage.Visible = (Settings.BgType == "IMAGE" or Settings.BgType == "SOLID")
+	BgVideo.Visible = (Settings.BgType == "VIDEO")
+
+	if Settings.BgType == "IMAGE" then
+		BgImage.Image = asset
+		if asset == "" then
+			BgImage.BackgroundTransparency = 1
+		else
+			BgImage.BackgroundTransparency = Settings.BgTransparency
+		end
+	elseif Settings.BgType == "VIDEO" then
+		BgVideo.Video = asset
+		BgVideo.BackgroundTransparency = Settings.BgTransparency
+		pcall(function() 
+			BgVideo.Playing = (asset ~= "") 
+			BgVideo.Looped = true 
+		end)
+	else
+		BgImage.Image = ""
+		BgImage.BackgroundTransparency = 1
+	end
+end
+-- ==========================================
+
 local Gui = Instance.new("ScreenGui")
 Gui.Name, Gui.ResetOnSpawn, Gui.IgnoreGuiInset, Gui.DisplayOrder = "H3AD_SH0T", false, true, 100
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -180,27 +225,6 @@ end
 
 local Refreshers = {}
 local function AddRefresher(callback) table.insert(Refreshers, callback) end
-
-local BgImage, BgVideo
-local function UpdateBackground()
-	if not BgImage or not BgVideo then return end
-	local asset = ResolveBgAsset(Settings.BgAssetId)
-	BgImage.Visible = (Settings.BgType == "IMAGE" or Settings.BgType == "SOLID")
-	BgVideo.Visible = (Settings.BgType == "VIDEO")
-	if Settings.BgType == "IMAGE" then
-		BgImage.Image = asset
-		BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-		BgImage.BackgroundTransparency = Settings.BgTransparency
-	elseif Settings.BgType == "VIDEO" then
-		BgVideo.Video = asset
-		BgVideo.BackgroundTransparency = Settings.BgTransparency
-		pcall(function() BgVideo.Playing = (asset ~= ""); BgVideo.Looped = true end)
-	else
-		BgImage.Image = ""
-		BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-		BgImage.BackgroundTransparency = Settings.PanelTransparency
-	end
-end
 
 local function RefreshAll()
 	ApplyMobileScale()
@@ -326,7 +350,8 @@ WatermarkBg.BackgroundColor3, WatermarkBg.BackgroundTransparency, WatermarkBg.Bo
 Corner(WatermarkBg, 6)
 Bind(Stroke(WatermarkBg, Accent, 1), "Color")
 
-local WatermarkLabel = Label(WatermarkBg, Settings.Title, 11, Color3.fromRGB(240, 240, 245), Enum.Font.GothamBold)
+-- UPDATED WATERMARK TEXT
+local WatermarkLabel = Label(WatermarkBg, "Made by @itsrealsomthing", 11, Color3.fromRGB(240, 240, 245), Enum.Font.GothamBold)
 WatermarkLabel.Size, WatermarkLabel.Position, WatermarkLabel.TextXAlignment, WatermarkLabel.TextYAlignment = UDim2.new(1, -12, 1, 0), UDim2.fromOffset(6, 0), Enum.TextXAlignment.Left, Enum.TextYAlignment.Center
 Bind(WatermarkLabel, "TextColor3")
 
@@ -398,7 +423,7 @@ local function UpdateCrosshair()
 end
 
 AddRefresher(function()
-	WatermarkBg.Visible, WatermarkLabel.Text = Settings.Watermark, tostring(Settings.Title)
+	WatermarkBg.Visible, WatermarkLabel.Text = Settings.Watermark, "Made by @itsrealsomthing"
 	HudStatsBg.Visible = Settings.FPS or Settings.PlayerCounter or Settings.PingDisplay
 	UpdateCrosshair()
 end)
@@ -505,20 +530,6 @@ Window.Parent = Gui
 Corner(Window, 12)
 local WindowStroke = Bind(Stroke(Window, Accent, 1.2), "Color")
 
--- FIXED: background instances created with plain assignments (no typo)
-BgImage = Instance.new("ImageLabel")
-BgImage.Size = UDim2.new(1, 0, 1, 0)
-BgImage.BackgroundTransparency = 1
-BgImage.ZIndex = 0
-BgImage.ScaleType = Enum.ScaleType.Crop
-BgImage.Parent = Window
-
-BgVideo = Instance.new("VideoFrame")
-BgVideo.Size = UDim2.new(1, 0, 1, 0)
-BgVideo.BackgroundTransparency = 1
-BgVideo.ZIndex = 0
-BgVideo.Parent = Window
-
 local Topbar = Instance.new("Frame")
 Topbar.Name, Topbar.Size, Topbar.BackgroundColor3, Topbar.BorderSizePixel, Topbar.Active, Topbar.ZIndex, Topbar.Parent = "DragBar", UDim2.new(1, 0, 0, 48), Color3.fromRGB(22, 22, 29), 0, true, 2, Window
 Corner(Topbar, 12)
@@ -623,8 +634,9 @@ local ConfigPage = CreatePage("CONFIG")
 local LogPage = CreatePage("LOG")
 local SettingsPage = CreatePage("SETTINGS")
 local DebugPage = CreatePage("DEBUG")
+local BackgroundPage = CreatePage("BACKGROUND") -- NEW PAGE
 
-for _, item in ipairs({ {"DASHBOARD", "+"}, {"PLAYERS", "#"}, {"VISUALS", "*"}, {"BOXES", "[]"}, {"HEALTH", "HP"}, {"DISTANCE", "D"}, {"FILTERS", "F"}, {"RADAR", "R"}, {"HUD", "H"}, {"MISC", "M"}, {"ADVANCED", "A"}, {"KEYBINDS", "K"}, {"CONFIG", "C"}, {"LOG", "L"}, {"SETTINGS", "S"}, {"DEBUG", "D"} }) do
+for _, item in ipairs({ {"DASHBOARD", "+"}, {"PLAYERS", "#"}, {"VISUALS", "*"}, {"BOXES", "[]"}, {"HEALTH", "HP"}, {"DISTANCE", "D"}, {"FILTERS", "F"}, {"RADAR", "R"}, {"HUD", "H"}, {"MISC", "M"}, {"ADVANCED", "A"}, {"KEYBINDS", "K"}, {"CONFIG", "C"}, {"LOG", "L"}, {"SETTINGS", "S"}, {"BACKGROUND", "IMG"}, {"DEBUG", "D"} }) do
 	local b = CreateNavigation(item[1], item[2])
 	b.Activated:Connect(function() SwitchPage(item[1]) end)
 end
@@ -851,22 +863,47 @@ CycleButton(SettingsPage, "LAYOUT MODE", "LayoutMode", OptionLists.LayoutMode)
 NumberInput(SettingsPage, "GUI Scale (0.5 - 1.5)", "GUIScale", 0.5, 1.5, ApplyMobileScale)
 NumberInput(SettingsPage, "Panel Transparency (0 - 0.8)", "PanelTransparency", 0, 0.8, function(val) Window.BackgroundTransparency = val end)
 
-Section(SettingsPage, "BACKGROUND CUSTOMIZATION")
-Note(SettingsPage, "Set a custom image or video. Use a Roblox Asset ID or full rbxassetid:// URL.", 40)
-CycleButton(SettingsPage, "BACKGROUND TYPE", "BgType", { "SOLID", "IMAGE", "VIDEO" })
-
-local BgAssetBox = Input(SettingsPage, "Asset ID or Image/Video URL", Settings.BgAssetId)
-BgAssetBox.FocusLost:Connect(function()
-	Settings.BgAssetId = BgAssetBox.Text
-	RefreshAll()
-	SetStatus("BACKGROUND ASSET UPDATED")
+local HexBox = Input(SettingsPage, "Custom hex color (e.g. #FF2332)", Settings.CustomColor)
+HexBox.FocusLost:Connect(function()
+	local parsed = ParseHex(HexBox.Text)
+	if parsed then Settings.CustomColor = HexBox.Text; Accent = parsed; RefreshAll(); SetStatus("CUSTOM COLOR APPLIED")
+	elseif HexBox.Text == "" then Settings.CustomColor = ""; RefreshAll()
+	else SetError("INVALID HEX COLOR") end
 end)
+
+Toggle(SettingsPage, "RAINBOW ACCENT", "Rainbow")
+NumberInput(SettingsPage, "Rainbow speed (0.2 - 5)", "RainbowSpeed", 0.2, 5)
+Toggle(SettingsPage, "AUTO SAVE", "AutoSave")
+
+-- ==========================================
+-- DEDICATED BACKGROUND PAGE
+-- ==========================================
+Section(BackgroundPage, "GLOBAL BACKGROUND")
+Note(BackgroundPage, "Set a full-screen image or video. Use Roblox Asset IDs.", 40)
+
+CycleButton(BackgroundPage, "BACKGROUND TYPE", "BgType", { "SOLID", "IMAGE", "VIDEO" })
+
+local BgAssetBox = Input(BackgroundPage, "Asset ID (e.g. 14299050467)", Settings.BgAssetId)
 AddRefresher(function() BgAssetBox.Text = tostring(Settings.BgAssetId) end)
 
-NumberInput(SettingsPage, "Background Transparency (0 - 0.9)", "BgTransparency", 0, 0.9, function() RefreshAll() end)
+NumberInput(BackgroundPage, "Background Transparency (0 - 0.9)", "BgTransparency", 0, 0.9)
 
+-- APPLY BUTTON
+local ApplyBgBtn = Button(BackgroundPage, "APPLY BACKGROUND", 40)
+ApplyBgBtn.BackgroundColor3 = Accent
+ApplyBgBtn.TextColor3 = Color3.new(1, 1, 1)
+ApplyBgBtn.Font = Enum.Font.GothamBold
+ApplyBgBtn.TextSize = 12
+
+ApplyBgBtn.Activated:Connect(function()
+	Settings.BgAssetId = BgAssetBox.Text
+	RefreshAll()
+	SetStatus("Background Applied Successfully")
+end)
+
+-- Quick Test Buttons
 local TestRow = Instance.new("Frame")
-TestRow.Size, TestRow.BackgroundTransparency, TestRow.Parent = UDim2.new(1, 0, 0, 36), 1, SettingsPage
+TestRow.Size, TestRow.BackgroundTransparency, TestRow.Parent = UDim2.new(1, 0, 0, 36), 1, BackgroundPage
 local TestLayout = Instance.new("UIListLayout")
 TestLayout.FillDirection, TestLayout.Padding, TestLayout.SortOrder, TestLayout.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 8), Enum.SortOrder.LayoutOrder, TestRow
 
@@ -887,18 +924,7 @@ TestVidBtn.Activated:Connect(function()
 	RefreshAll()
 	SetStatus("Test Video Applied")
 end)
-
-local HexBox = Input(SettingsPage, "Custom hex color (e.g. #FF2332)", Settings.CustomColor)
-HexBox.FocusLost:Connect(function()
-	local parsed = ParseHex(HexBox.Text)
-	if parsed then Settings.CustomColor = HexBox.Text; Accent = parsed; RefreshAll(); SetStatus("CUSTOM COLOR APPLIED")
-	elseif HexBox.Text == "" then Settings.CustomColor = ""; RefreshAll()
-	else SetError("INVALID HEX COLOR") end
-end)
-
-Toggle(SettingsPage, "RAINBOW ACCENT", "Rainbow")
-NumberInput(SettingsPage, "Rainbow speed (0.2 - 5)", "RainbowSpeed", 0.2, 5)
-Toggle(SettingsPage, "AUTO SAVE", "AutoSave")
+-- ==========================================
 
 Section(DebugPage, "DIAGNOSTICS")
 local DebugLabel = Label(DebugPage, "", 9, Color3.fromRGB(170, 170, 185), Enum.Font.Code)
