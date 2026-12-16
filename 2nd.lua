@@ -69,7 +69,6 @@ local SpectatingPlayer = nil
 local SpectateYaw = 0
 local SpectatePitch = 0.2
 local SpectateDistance = 12
-local SpectateInputConn = nil
 
 local Running, FPSValue, FrameCount, FPSTimer, PingValue = true, 0, 0, 0, 0
 local LogLines, Connections = {}, {}
@@ -363,10 +362,28 @@ CreateCycleBtn(SettingsPage, "Theme Color", "Theme", ThemeNames); CreateNumberIn
 CreateSection(DebugPage, "SYSTEM"); local ResetBtn = CreateButton(DebugPage, "Reset All Settings"); ResetBtn.MouseButton1Click:Connect(function() for k, v in pairs(Defaults) do Settings[k] = v end; PlayClick() end)
 
 -- ==========================================
--- FLOATING TOGGLE & CLOSE LOGIC
+-- FLOATING TOGGLE & CLOSE LOGIC (WITH DRAGGING)
 -- ==========================================
 local ToggleGui = Instance.new("ScreenGui"); ToggleGui.Name = "H3AD_SH0T_TOGGLE"; ToggleGui.ResetOnSpawn = false; ToggleGui.IgnoreGuiInset = true; ToggleGui.DisplayOrder = 999; ToggleGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; ToggleGui.Parent = PlayerGui
 local FloatingButton = Instance.new("TextButton"); FloatingButton.Name = "ToggleButton"; FloatingButton.Size = UDim2.fromOffset(50, 50); FloatingButton.Position = UDim2.new(0, 20, 0.5, -25); FloatingButton.BackgroundColor3 = Color3.fromRGB(20, 20, 28); FloatingButton.Text = "H3"; FloatingButton.TextColor3 = Accent; FloatingButton.TextSize = 18; FloatingButton.Font = Enum.Font.GothamBlack; FloatingButton.AutoButtonColor = false; FloatingButton.Active = true; FloatingButton.Parent = ToggleGui; Corner(FloatingButton, 99); Stroke(FloatingButton, Accent, 2)
+
+-- DRAGGING LOGIC FOR FLOATING BUTTON
+local fbDragging, fbDragInput, fbDragStart, fbStartPos = false, nil, nil, nil
+FloatingButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		fbDragging = true; fbDragInput = input; fbDragStart = input.Position; fbStartPos = FloatingButton.Position
+	end
+end)
+Connect(UserInputService.InputChanged, function(input)
+	if fbDragging and input == fbDragInput then
+		local delta = input.Position - fbDragStart
+		FloatingButton.Position = UDim2.new(fbStartPos.X.Scale, fbStartPos.X.Offset + delta.X, fbStartPos.Y.Scale, fbStartPos.Y.Offset + delta.Y)
+	end
+end)
+Connect(UserInputService.InputEnded, function(input)
+	if input == fbDragInput then fbDragging = false; fbDragInput = nil end
+end)
+
 FloatingButton.MouseButton1Click:Connect(function() Window.Visible = not Window.Visible; PlayClick() end)
 
 local minimized = false
@@ -601,15 +618,19 @@ Connect(RunService.RenderStepped, function(dt)
 				end
 			end
 
-			-- Directional Arrows
+			-- Directional Arrows (FIXED MATH)
 			if Settings.DirectionalArrows and not rootOnScreen then
 				local arrow = GetArrow()
+				local camPos = cam.CFrame.Position
+				local playerPos = root.Position
+				local offset = playerPos - camPos
+				local cameraSpace = cam.CFrame:VectorToObjectSpace(offset)
+				
+				local angle = math.deg(math.atan2(cameraSpace.X, -cameraSpace.Z))
 				local vpSize = cam.ViewportSize
-				local center = Vector2.new(vpSize.X/2, vpSize.Y/2)
-				local screenPos = Vector2.new(rootScreen.X, rootScreen.Y)
-				local dir = (screenPos - center).Unit
-				local edgePos = center + dir * (math.min(vpSize.X, vpSize.Y) * 0.45)
-				local angle = math.deg(math.atan2(dir.Y, dir.X))
+				local center = Vector2.new(vpSize.X / 2, vpSize.Y / 2)
+				local dist = math.min(vpSize.X, vpSize.Y) * 0.45
+				local edgePos = center + Vector2.new(math.sin(math.rad(angle)), -math.cos(math.rad(angle))) * dist
 				
 				arrow.Visible = true
 				arrow.Position = UDim2.fromOffset(edgePos.X, edgePos.Y)
