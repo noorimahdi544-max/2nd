@@ -150,51 +150,6 @@ Overlay.Name, Overlay.ResetOnSpawn, Overlay.IgnoreGuiInset, Overlay.DisplayOrder
 Overlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Overlay.Parent = PlayerGui
 
--- ==========================================
--- GLOBAL BACKGROUND (Full Screen)
--- ==========================================
-local BgImage = Instance.new("ImageLabel")
-BgImage.Size = UDim2.fromScale(1, 1)
-BgImage.BackgroundTransparency = 1
-BgImage.ZIndex = 0
-BgImage.Active = false -- Allows clicks to pass through to the game
-BgImage.ScaleType = Enum.ScaleType.Crop
-BgImage.Parent = Overlay
-
-local BgVideo = Instance.new("VideoFrame")
-BgVideo.Size = UDim2.fromScale(1, 1)
-BgVideo.BackgroundTransparency = 1
-BgVideo.ZIndex = 0
-BgVideo.Active = false
-BgVideo.Parent = Overlay
-
-local function UpdateBackground()
-	local asset = ResolveBgAsset(Settings.BgAssetId)
-	
-	BgImage.Visible = (Settings.BgType == "IMAGE" or Settings.BgType == "SOLID")
-	BgVideo.Visible = (Settings.BgType == "VIDEO")
-
-	if Settings.BgType == "IMAGE" then
-		BgImage.Image = asset
-		if asset == "" then
-			BgImage.BackgroundTransparency = 1
-		else
-			BgImage.BackgroundTransparency = Settings.BgTransparency
-		end
-	elseif Settings.BgType == "VIDEO" then
-		BgVideo.Video = asset
-		BgVideo.BackgroundTransparency = Settings.BgTransparency
-		pcall(function() 
-			BgVideo.Playing = (asset ~= "") 
-			BgVideo.Looped = true 
-		end)
-	else
-		BgImage.Image = ""
-		BgImage.BackgroundTransparency = 1
-	end
-end
--- ==========================================
-
 local Gui = Instance.new("ScreenGui")
 Gui.Name, Gui.ResetOnSpawn, Gui.IgnoreGuiInset, Gui.DisplayOrder = "H3AD_SH0T", false, true, 100
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -225,6 +180,44 @@ end
 
 local Refreshers = {}
 local function AddRefresher(callback) table.insert(Refreshers, callback) end
+
+-- ==========================================
+-- BACKGROUND (Inside Window Only)
+-- ==========================================
+local BgImage, BgVideo
+
+local function UpdateBackground()
+	if not BgImage or not BgVideo then return end
+	local asset = ResolveBgAsset(Settings.BgAssetId)
+	
+	BgImage.Visible = (Settings.BgType == "IMAGE" or Settings.BgType == "SOLID")
+	BgVideo.Visible = (Settings.BgType == "VIDEO")
+
+	if Settings.BgType == "IMAGE" then
+		BgImage.Image = asset
+		BgImage.ResampleMode = Enum.ResampleMode.Default
+		if asset == "" then
+			BgImage.BackgroundTransparency = 1
+		else
+			BgImage.BackgroundTransparency = Settings.BgTransparency
+		end
+	elseif Settings.BgType == "VIDEO" then
+		BgVideo.Video = asset
+		BgVideo.BackgroundTransparency = Settings.BgTransparency
+		BgVideo.Looped = true
+		BgVideo.Playing = false
+		-- Delay playing to allow the video to load first
+		task.delay(0.5, function()
+			if BgVideo and BgVideo.Parent then
+				pcall(function() BgVideo.Playing = true end)
+			end
+		end)
+	else
+		BgImage.Image = ""
+		BgImage.BackgroundTransparency = 1
+	end
+end
+-- ==========================================
 
 local function RefreshAll()
 	ApplyMobileScale()
@@ -350,7 +343,6 @@ WatermarkBg.BackgroundColor3, WatermarkBg.BackgroundTransparency, WatermarkBg.Bo
 Corner(WatermarkBg, 6)
 Bind(Stroke(WatermarkBg, Accent, 1), "Color")
 
--- UPDATED WATERMARK TEXT
 local WatermarkLabel = Label(WatermarkBg, "Made by @itsrealsomthing", 11, Color3.fromRGB(240, 240, 245), Enum.Font.GothamBold)
 WatermarkLabel.Size, WatermarkLabel.Position, WatermarkLabel.TextXAlignment, WatermarkLabel.TextYAlignment = UDim2.new(1, -12, 1, 0), UDim2.fromOffset(6, 0), Enum.TextXAlignment.Left, Enum.TextYAlignment.Center
 Bind(WatermarkLabel, "TextColor3")
@@ -517,6 +509,9 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	vFrame.Visible, hFrame.Visible = true, true
 end
 
+-- ==========================================
+-- MAIN WINDOW
+-- ==========================================
 local Window = Instance.new("Frame")
 Window.Name = "MainWindow"
 Window.Size = UDim2.fromOffset(CurrentWidth, CurrentHeight)
@@ -525,10 +520,27 @@ Window.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 Window.BackgroundTransparency = Settings.PanelTransparency
 Window.BorderSizePixel = 0
 Window.Active = true
-Window.ClipsDescendants = true
+Window.ClipsDescendants = true -- Ensures background stays inside rounded corners
 Window.Parent = Gui
 Corner(Window, 12)
 local WindowStroke = Bind(Stroke(Window, Accent, 1.2), "Color")
+
+-- Background Instances (ZIndex 0 to stay behind everything inside the window)
+BgImage = Instance.new("ImageLabel")
+BgImage.Size = UDim2.fromScale(1, 1)
+BgImage.BackgroundTransparency = 1
+BgImage.ZIndex = 0
+BgImage.Active = false
+BgImage.ScaleType = Enum.ScaleType.Crop
+BgImage.ResampleMode = Enum.ResampleMode.Default
+BgImage.Parent = Window
+
+BgVideo = Instance.new("VideoFrame")
+BgVideo.Size = UDim2.fromScale(1, 1)
+BgVideo.BackgroundTransparency = 1
+BgVideo.ZIndex = 0
+BgVideo.Active = false
+BgVideo.Parent = Window
 
 local Topbar = Instance.new("Frame")
 Topbar.Name, Topbar.Size, Topbar.BackgroundColor3, Topbar.BorderSizePixel, Topbar.Active, Topbar.ZIndex, Topbar.Parent = "DragBar", UDim2.new(1, 0, 0, 48), Color3.fromRGB(22, 22, 29), 0, true, 2, Window
@@ -598,10 +610,12 @@ local function CreatePage(name)
 	return page
 end
 
-local function CreateNavigation(name, symbol)
-	local b = Button(Sidebar, symbol .. " " .. name, 34)
-	b.BackgroundColor3, b.TextXAlignment = Color3.fromRGB(27, 27, 35), Enum.TextXAlignment.Left
-	local p = Instance.new("UIPadding"); p.PaddingLeft, p.Parent = UDim.new(0, 10), b
+-- REMOVED SYMBOLS FROM NAVIGATION
+local function CreateNavigation(name)
+	local b = Button(Sidebar, name, 34)
+	b.BackgroundColor3 = Color3.fromRGB(27, 27, 35)
+	b.TextXAlignment = Enum.TextXAlignment.Left
+	local p = Instance.new("UIPadding"); p.PaddingLeft = UDim.new(0, 12); p.Parent = b
 	NavigationButtons[name] = b
 	return b
 end
@@ -634,11 +648,12 @@ local ConfigPage = CreatePage("CONFIG")
 local LogPage = CreatePage("LOG")
 local SettingsPage = CreatePage("SETTINGS")
 local DebugPage = CreatePage("DEBUG")
-local BackgroundPage = CreatePage("BACKGROUND") -- NEW PAGE
+local BackgroundPage = CreatePage("BACKGROUND")
 
-for _, item in ipairs({ {"DASHBOARD", "+"}, {"PLAYERS", "#"}, {"VISUALS", "*"}, {"BOXES", "[]"}, {"HEALTH", "HP"}, {"DISTANCE", "D"}, {"FILTERS", "F"}, {"RADAR", "R"}, {"HUD", "H"}, {"MISC", "M"}, {"ADVANCED", "A"}, {"KEYBINDS", "K"}, {"CONFIG", "C"}, {"LOG", "L"}, {"SETTINGS", "S"}, {"BACKGROUND", "IMG"}, {"DEBUG", "D"} }) do
-	local b = CreateNavigation(item[1], item[2])
-	b.Activated:Connect(function() SwitchPage(item[1]) end)
+-- REMOVED SYMBOLS FROM TAB LIST
+for _, name in ipairs({ "DASHBOARD", "PLAYERS", "VISUALS", "BOXES", "HEALTH", "DISTANCE", "FILTERS", "RADAR", "HUD", "MISC", "ADVANCED", "KEYBINDS", "CONFIG", "LOG", "SETTINGS", "BACKGROUND", "DEBUG" }) do
+	local b = CreateNavigation(name)
+	b.Activated:Connect(function() SwitchPage(name) end)
 end
 
 local PlayerStat, FPSStat, TargetStat, StatusText, StatusDescription
@@ -876,10 +891,10 @@ NumberInput(SettingsPage, "Rainbow speed (0.2 - 5)", "RainbowSpeed", 0.2, 5)
 Toggle(SettingsPage, "AUTO SAVE", "AutoSave")
 
 -- ==========================================
--- DEDICATED BACKGROUND PAGE
+-- DEDICATED BACKGROUND PAGE (Menu Only)
 -- ==========================================
-Section(BackgroundPage, "GLOBAL BACKGROUND")
-Note(BackgroundPage, "Set a full-screen image or video. Use Roblox Asset IDs.", 40)
+Section(BackgroundPage, "MENU BACKGROUND")
+Note(BackgroundPage, "Set an image or video for the menu background only.", 40)
 
 CycleButton(BackgroundPage, "BACKGROUND TYPE", "BgType", { "SOLID", "IMAGE", "VIDEO" })
 
@@ -888,7 +903,6 @@ AddRefresher(function() BgAssetBox.Text = tostring(Settings.BgAssetId) end)
 
 NumberInput(BackgroundPage, "Background Transparency (0 - 0.9)", "BgTransparency", 0, 0.9)
 
--- APPLY BUTTON
 local ApplyBgBtn = Button(BackgroundPage, "APPLY BACKGROUND", 40)
 ApplyBgBtn.BackgroundColor3 = Accent
 ApplyBgBtn.TextColor3 = Color3.new(1, 1, 1)
@@ -901,7 +915,6 @@ ApplyBgBtn.Activated:Connect(function()
 	SetStatus("Background Applied Successfully")
 end)
 
--- Quick Test Buttons
 local TestRow = Instance.new("Frame")
 TestRow.Size, TestRow.BackgroundTransparency, TestRow.Parent = UDim2.new(1, 0, 0, 36), 1, BackgroundPage
 local TestLayout = Instance.new("UIListLayout")
