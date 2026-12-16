@@ -182,7 +182,7 @@ local Refreshers = {}
 local function AddRefresher(callback) table.insert(Refreshers, callback) end
 
 -- ==========================================
--- BACKGROUND (Inside Window Only)
+-- BACKGROUND (Inside Window Only - Fixed Gray Screen)
 -- ==========================================
 local BgImage, BgVideo
 
@@ -195,19 +195,15 @@ local function UpdateBackground()
 
 	if Settings.BgType == "IMAGE" then
 		BgImage.Image = asset
-		BgImage.ResampleMode = Enum.ResampleMode.Default
-		if asset == "" then
-			BgImage.BackgroundTransparency = 1
-		else
-			BgImage.BackgroundTransparency = Settings.BgTransparency
-		end
+		-- If image fails to load, it stays dark instead of turning gray
+		BgImage.BackgroundTransparency = (asset == "") and 1 or Settings.BgTransparency
 	elseif Settings.BgType == "VIDEO" then
 		BgVideo.Video = asset
 		BgVideo.BackgroundTransparency = Settings.BgTransparency
 		BgVideo.Looped = true
 		BgVideo.Playing = false
-		-- Delay playing to allow the video to load first
-		task.delay(0.5, function()
+		task.spawn(function()
+			task.wait(0.5)
 			if BgVideo and BgVideo.Parent then
 				pcall(function() BgVideo.Playing = true end)
 			end
@@ -520,25 +516,26 @@ Window.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 Window.BackgroundTransparency = Settings.PanelTransparency
 Window.BorderSizePixel = 0
 Window.Active = true
-Window.ClipsDescendants = true -- Ensures background stays inside rounded corners
+Window.ClipsDescendants = true
 Window.Parent = Gui
 Corner(Window, 12)
 local WindowStroke = Bind(Stroke(Window, Accent, 1.2), "Color")
 
--- Background Instances (ZIndex 0 to stay behind everything inside the window)
+-- Background Instances (ZIndex 1 to stay behind UI, Dark color to prevent gray screen)
 BgImage = Instance.new("ImageLabel")
 BgImage.Size = UDim2.fromScale(1, 1)
+BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 BgImage.BackgroundTransparency = 1
-BgImage.ZIndex = 0
+BgImage.ZIndex = 1
 BgImage.Active = false
 BgImage.ScaleType = Enum.ScaleType.Crop
-BgImage.ResampleMode = Enum.ResampleMode.Default
 BgImage.Parent = Window
 
 BgVideo = Instance.new("VideoFrame")
 BgVideo.Size = UDim2.fromScale(1, 1)
+BgVideo.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 BgVideo.BackgroundTransparency = 1
-BgVideo.ZIndex = 0
+BgVideo.ZIndex = 1
 BgVideo.Active = false
 BgVideo.Parent = Window
 
@@ -610,7 +607,6 @@ local function CreatePage(name)
 	return page
 end
 
--- REMOVED SYMBOLS FROM NAVIGATION
 local function CreateNavigation(name)
 	local b = Button(Sidebar, name, 34)
 	b.BackgroundColor3 = Color3.fromRGB(27, 27, 35)
@@ -650,7 +646,6 @@ local SettingsPage = CreatePage("SETTINGS")
 local DebugPage = CreatePage("DEBUG")
 local BackgroundPage = CreatePage("BACKGROUND")
 
--- REMOVED SYMBOLS FROM TAB LIST
 for _, name in ipairs({ "DASHBOARD", "PLAYERS", "VISUALS", "BOXES", "HEALTH", "DISTANCE", "FILTERS", "RADAR", "HUD", "MISC", "ADVANCED", "KEYBINDS", "CONFIG", "LOG", "SETTINGS", "BACKGROUND", "DEBUG" }) do
 	local b = CreateNavigation(name)
 	b.Activated:Connect(function() SwitchPage(name) end)
