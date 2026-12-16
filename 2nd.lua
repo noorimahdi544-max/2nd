@@ -24,7 +24,7 @@ local Defaults = {
 	CornerBoxes = false, CornerBoxLength = 14, AutoTargetNearest = false,
 	AutoTargetRange = 500, DistanceAlert = false, DistanceAlertRange = 30,
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
-	BgType = "SOLID", BgAssetId = "", BgTransparency = 0,
+	BgType = "SOLID", BgAssetId = "", BgTransparency = 0.3,
 }
 
 local Settings = {}
@@ -182,38 +182,85 @@ local Refreshers = {}
 local function AddRefresher(callback) table.insert(Refreshers, callback) end
 
 -- ==========================================
--- BACKGROUND (Inside Window Only - Fixed Gray Screen)
+-- MAIN WINDOW (Created First)
 -- ==========================================
-local BgImage, BgVideo
+local Window = Instance.new("Frame")
+Window.Name = "MainWindow"
+Window.Size = UDim2.fromOffset(CurrentWidth, CurrentHeight)
+Window.Position = PanelPosition
+Window.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+Window.BackgroundTransparency = Settings.PanelTransparency
+Window.BorderSizePixel = 0
+Window.Active = true
+Window.ClipsDescendants = true
+Window.Parent = Gui
+Corner(Window, 12)
+local WindowStroke = Bind(Stroke(Window, Accent, 1.2), "Color")
+
+-- ==========================================
+-- BACKGROUND SYSTEM (Inside Window, ZIndex 0)
+-- ==========================================
+local BgImage = Instance.new("ImageLabel")
+BgImage.Name = "BgImage"
+BgImage.Size = UDim2.fromScale(1, 1)
+BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+BgImage.BackgroundTransparency = 1
+BgImage.ZIndex = 0
+BgImage.Active = false
+BgImage.ScaleType = Enum.ScaleType.Crop
+BgImage.Parent = Window
+
+local BgVideo = Instance.new("VideoFrame")
+BgVideo.Name = "BgVideo"
+BgVideo.Size = UDim2.fromScale(1, 1)
+BgVideo.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+BgVideo.BackgroundTransparency = 1
+BgVideo.ZIndex = 0
+BgVideo.Active = false
+BgVideo.Parent = Window
+
+-- Dark overlay to make text readable
+local BgOverlay = Instance.new("Frame")
+BgOverlay.Name = "BgOverlay"
+BgOverlay.Size = UDim2.fromScale(1, 1)
+BgOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+BgOverlay.BackgroundTransparency = 0.5
+BgOverlay.ZIndex = 1
+BgOverlay.Active = false
+BgOverlay.Parent = Window
 
 local function UpdateBackground()
-	if not BgImage or not BgVideo then return end
 	local asset = ResolveBgAsset(Settings.BgAssetId)
 	
-	BgImage.Visible = (Settings.BgType == "IMAGE" or Settings.BgType == "SOLID")
-	BgVideo.Visible = (Settings.BgType == "VIDEO")
-
-	if Settings.BgType == "IMAGE" then
+	-- Hide both first
+	BgImage.Visible = false
+	BgVideo.Visible = false
+	BgVideo.Playing = false
+	
+	if Settings.BgType == "IMAGE" and asset ~= "" then
 		BgImage.Image = asset
-		-- If image fails to load, it stays dark instead of turning gray
-		BgImage.BackgroundTransparency = (asset == "") and 1 or Settings.BgTransparency
-	elseif Settings.BgType == "VIDEO" then
+		BgImage.Visible = true
+		BgImage.BackgroundTransparency = 0
+		BgOverlay.BackgroundTransparency = Settings.BgTransparency
+		Log("Background image set to: " .. asset)
+	elseif Settings.BgType == "VIDEO" and asset ~= "" then
 		BgVideo.Video = asset
-		BgVideo.BackgroundTransparency = Settings.BgTransparency
-		BgVideo.Looped = true
-		BgVideo.Playing = false
-		task.spawn(function()
-			task.wait(0.5)
+		BgVideo.Visible = true
+		BgVideo.BackgroundTransparency = 0
+		BgOverlay.BackgroundTransparency = Settings.BgTransparency
+		task.delay(0.5, function()
 			if BgVideo and BgVideo.Parent then
 				pcall(function() BgVideo.Playing = true end)
 			end
 		end)
+		Log("Background video set to: " .. asset)
 	else
-		BgImage.Image = ""
-		BgImage.BackgroundTransparency = 1
+		-- Solid color mode
+		BgImage.Visible = false
+		BgVideo.Visible = false
+		BgOverlay.BackgroundTransparency = 1 - Settings.PanelTransparency
 	end
 end
--- ==========================================
 
 local function RefreshAll()
 	ApplyMobileScale()
@@ -504,40 +551,6 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	hFrame.Position = isRight and UDim2.fromOffset(x + w - cl, y - t/2 + (isBottom and h or 0)) or UDim2.fromOffset(x, y - t/2 + (isBottom and h or 0))
 	vFrame.Visible, hFrame.Visible = true, true
 end
-
--- ==========================================
--- MAIN WINDOW
--- ==========================================
-local Window = Instance.new("Frame")
-Window.Name = "MainWindow"
-Window.Size = UDim2.fromOffset(CurrentWidth, CurrentHeight)
-Window.Position = PanelPosition
-Window.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-Window.BackgroundTransparency = Settings.PanelTransparency
-Window.BorderSizePixel = 0
-Window.Active = true
-Window.ClipsDescendants = true
-Window.Parent = Gui
-Corner(Window, 12)
-local WindowStroke = Bind(Stroke(Window, Accent, 1.2), "Color")
-
--- Background Instances (ZIndex 1 to stay behind UI, Dark color to prevent gray screen)
-BgImage = Instance.new("ImageLabel")
-BgImage.Size = UDim2.fromScale(1, 1)
-BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-BgImage.BackgroundTransparency = 1
-BgImage.ZIndex = 1
-BgImage.Active = false
-BgImage.ScaleType = Enum.ScaleType.Crop
-BgImage.Parent = Window
-
-BgVideo = Instance.new("VideoFrame")
-BgVideo.Size = UDim2.fromScale(1, 1)
-BgVideo.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-BgVideo.BackgroundTransparency = 1
-BgVideo.ZIndex = 1
-BgVideo.Active = false
-BgVideo.Parent = Window
 
 local Topbar = Instance.new("Frame")
 Topbar.Name, Topbar.Size, Topbar.BackgroundColor3, Topbar.BorderSizePixel, Topbar.Active, Topbar.ZIndex, Topbar.Parent = "DragBar", UDim2.new(1, 0, 0, 48), Color3.fromRGB(22, 22, 29), 0, true, 2, Window
@@ -886,17 +899,17 @@ NumberInput(SettingsPage, "Rainbow speed (0.2 - 5)", "RainbowSpeed", 0.2, 5)
 Toggle(SettingsPage, "AUTO SAVE", "AutoSave")
 
 -- ==========================================
--- DEDICATED BACKGROUND PAGE (Menu Only)
+-- BACKGROUND PAGE (Fixed)
 -- ==========================================
 Section(BackgroundPage, "MENU BACKGROUND")
-Note(BackgroundPage, "Set an image or video for the menu background only.", 40)
+Note(BackgroundPage, "Set an image or video for the menu. All buttons stay visible on top.", 50)
 
 CycleButton(BackgroundPage, "BACKGROUND TYPE", "BgType", { "SOLID", "IMAGE", "VIDEO" })
 
 local BgAssetBox = Input(BackgroundPage, "Asset ID (e.g. 14299050467)", Settings.BgAssetId)
 AddRefresher(function() BgAssetBox.Text = tostring(Settings.BgAssetId) end)
 
-NumberInput(BackgroundPage, "Background Transparency (0 - 0.9)", "BgTransparency", 0, 0.9)
+NumberInput(BackgroundPage, "Dark Overlay (0.1 - 0.9)", "BgTransparency", 0.1, 0.9)
 
 local ApplyBgBtn = Button(BackgroundPage, "APPLY BACKGROUND", 40)
 ApplyBgBtn.BackgroundColor3 = Accent
@@ -906,8 +919,8 @@ ApplyBgBtn.TextSize = 12
 
 ApplyBgBtn.Activated:Connect(function()
 	Settings.BgAssetId = BgAssetBox.Text
-	RefreshAll()
-	SetStatus("Background Applied Successfully")
+	UpdateBackground()
+	SetStatus("Background Applied - Check Menu")
 end)
 
 local TestRow = Instance.new("Frame")
@@ -920,7 +933,7 @@ TestImgBtn.Activated:Connect(function()
 	Settings.BgType = "IMAGE"
 	Settings.BgAssetId = "14299050467"
 	BgAssetBox.Text = Settings.BgAssetId
-	RefreshAll()
+	UpdateBackground()
 	SetStatus("Test Image Applied")
 end)
 
@@ -929,10 +942,9 @@ TestVidBtn.Activated:Connect(function()
 	Settings.BgType = "VIDEO"
 	Settings.BgAssetId = "5608327482"
 	BgAssetBox.Text = Settings.BgAssetId
-	RefreshAll()
+	UpdateBackground()
 	SetStatus("Test Video Applied")
 end)
--- ==========================================
 
 Section(DebugPage, "DIAGNOSTICS")
 local DebugLabel = Label(DebugPage, "", 9, Color3.fromRGB(170, 170, 185), Enum.Font.Code)
