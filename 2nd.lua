@@ -3,7 +3,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
-local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local GuiService = game:GetService("GuiService")
 
@@ -32,7 +31,6 @@ local Defaults = {
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
 	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
 	DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
-	-- NEW FEATURES
 	NoFallDamage = false, PlayerChams = false,
 }
 
@@ -51,7 +49,7 @@ local Themes = {
 local ThemeNames = { "RED", "GREEN", "BLUE", "PURPLE", "PINK", "ORANGE", "WHITE" }
 local DistanceUnits = { "STUDS", "METERS" }
 local Accent = Themes.RED
-local HighlightColor = Color3.fromRGB(255, 215, 0) -- Gold for targets
+local HighlightColor = Color3.fromRGB(255, 215, 0)
 
 local KeybindActions = {
 	{ id = "ToggleMenu", label = "TOGGLE MENU" }, { id = "Lines", label = "TRACERS" },
@@ -319,7 +317,7 @@ local function RefreshPlayers()
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
-CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Dropped)", "ItemESP")
+CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Floor/Map)", "ItemESP")
 CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
@@ -333,26 +331,8 @@ CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Wate
 CreateSection(MiscPage, "SESSION & MOVEMENT")
 CreateToggle(MiscPage, "Change Camera FOV", "FOVEnabled"); CreateNumberInput(MiscPage, "FOV Value (Zoom)", "FOVValue", 40, 120)
 CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip"); CreateToggle(MiscPage, "Speed Hack", "SpeedHack"); CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200)
-CreateToggle(MiscPage, "No Fall Damage", "NoFallDamage") -- NEW
+CreateToggle(MiscPage, "No Fall Damage", "NoFallDamage")
 CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
-
-local ServerHopBtn = CreateButton(MiscPage, "Server Hop (Rejoin)")
-ServerHopBtn.MouseButton1Click:Connect(function()
-	PlayClick()
-	task.spawn(function()
-		pcall(function()
-			local res = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortToken=&cursor=&limit=100"))
-			if res and res.data then
-				for _, server in ipairs(res.data) do
-					if server.id ~= game.JobId and server.playing < server.maxPlayers then
-						TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id)
-						break
-					end
-				end
-			end
-		end)
-	end)
-end)
 
 CreateSection(AdvancedPage, "COMBAT"); CreateToggle(AdvancedPage, "Auto-Target Nearest", "AutoTargetNearest"); CreateToggle(AdvancedPage, "Target Highlight", "TargetHighlight"); CreateToggle(AdvancedPage, "ESP Preview", "ESPPreview"); CreateNumberInput(AdvancedPage, "Auto-Target Range", "AutoTargetRange", 20, 2000)
 
@@ -462,21 +442,40 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	vFrame.Visible = true; hFrame.Visible = true
 end
 
--- Optimized Item ESP (No Lag)
+-- ==========================================
+-- UPGRADED ITEM ESP (Detects items on floor/map)
+-- ==========================================
 local ItemHighlights = {}
 local function AddItemHighlight(obj)
 	if not ItemHighlights[obj] then 
 		local highlight = Instance.new("Highlight")
 		highlight.FillColor = Accent; highlight.OutlineColor = Color3.new(1,1,1)
-		highlight.FillTransparency = 0.5; highlight.OutlineTransparency = 0
+		highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0
 		highlight.Parent = obj; ItemHighlights[obj] = highlight 
 	end
 end
 local function RemoveItemHighlight(obj)
 	if ItemHighlights[obj] then pcall(function() ItemHighlights[obj]:Destroy() end); ItemHighlights[obj] = nil end
 end
-workspace.DescendantAdded:Connect(function(obj) if Settings.ItemESP and (obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle"))) then AddItemHighlight(obj) end end)
-workspace.DescendantRemoving:Connect(function(obj) RemoveItemHighlight(obj) end)
+
+-- Initial Scan (Runs in background to prevent lag)
+task.spawn(function()
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle")) then
+			AddItemHighlight(obj)
+		end
+	end
+end)
+
+-- Live Scan (Catches items dropped after script loads)
+workspace.DescendantAdded:Connect(function(obj) 
+	if Settings.ItemESP and (obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle"))) then 
+		AddItemHighlight(obj) 
+	end 
+end)
+workspace.DescendantRemoving:Connect(function(obj) 
+	RemoveItemHighlight(obj) 
+end)
 
 local TargetLaserLine = Instance.new("Frame"); TargetLaserLine.AnchorPoint = Vector2.new(0.5, 0.5); TargetLaserLine.BorderSizePixel = 0; TargetLaserLine.BackgroundColor3 = Accent; TargetLaserLine.BackgroundTransparency = 0.3; TargetLaserLine.ZIndex = 5; TargetLaserLine.Parent = Overlay; Stroke(TargetLaserLine, Accent, 1)
 
