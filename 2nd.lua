@@ -446,14 +446,10 @@ end
 -- FIXED ITEM ESP (Only Weapons/Tools, No Blocks/Props)
 -- ==========================================
 local ItemHighlights = {}
-
--- This function strictly checks if an object is an actual weapon/tool
 local function IsWeaponOrTool(obj)
 	if obj:IsA("Tool") then return true end
 	if obj:IsA("Model") then
-		-- If it contains a real Tool inside it
 		if obj:FindFirstChildOfClass("Tool") then return true end
-		-- If it has a Handle AND a Grip (Grip is unique to Tools, prevents doors/chairs from being highlighted)
 		if obj:FindFirstChild("Handle") and obj:FindFirstChild("Grip") then return true end
 	end
 	return false
@@ -471,22 +467,16 @@ local function RemoveItemHighlight(obj)
 	if ItemHighlights[obj] then pcall(function() ItemHighlights[obj]:Destroy() end); ItemHighlights[obj] = nil end
 end
 
--- Initial Scan (Runs in background to prevent lag)
 task.spawn(function()
 	for _, obj in ipairs(workspace:GetDescendants()) do
 		if IsWeaponOrTool(obj) then AddItemHighlight(obj) end
 	end
 end)
 
--- Live Scan (Catches weapons dropped after script loads)
 workspace.DescendantAdded:Connect(function(obj) 
-	if Settings.ItemESP and IsWeaponOrTool(obj) then 
-		AddItemHighlight(obj) 
-	end 
+	if Settings.ItemESP and IsWeaponOrTool(obj) then AddItemHighlight(obj) end 
 end)
-workspace.DescendantRemoving:Connect(function(obj) 
-	RemoveItemHighlight(obj) 
-end)
+workspace.DescendantRemoving:Connect(function(obj) RemoveItemHighlight(obj) end)
 
 local TargetLaserLine = Instance.new("Frame"); TargetLaserLine.AnchorPoint = Vector2.new(0.5, 0.5); TargetLaserLine.BorderSizePixel = 0; TargetLaserLine.BackgroundColor3 = Accent; TargetLaserLine.BackgroundTransparency = 0.3; TargetLaserLine.ZIndex = 5; TargetLaserLine.Parent = Overlay; Stroke(TargetLaserLine, Accent, 1)
 
@@ -497,10 +487,8 @@ Connect(RunService.RenderStepped, function(dt)
 
 	if Settings.Rainbow then Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1); for _, item in ipairs(AccentBound) do if item.Object and item.Object.Parent then item.Object[item.Property] = Accent end end end
 
-	-- FOV Fix
 	if Settings.FOVEnabled then cam.FieldOfView = Settings.FOVValue else cam.FieldOfView = 70 end
 
-	-- Crosshair
 	CrosshairFrame.Visible = Settings.Crosshair
 	local col = Settings.CrosshairColor == "ACCENT" and Accent or (Settings.CrosshairColor == "WHITE" and Color3.new(1,1,1) or (Settings.CrosshairColor == "GREEN" and Color3.fromRGB(75, 230, 125) or (Settings.CrosshairColor == "RED" and Color3.fromRGB(255, 65, 80) or Color3.fromRGB(70, 220, 255))))
 	local style = Settings.CrosshairStyle; local size = Settings.CrosshairSize; local gap = Settings.CrosshairGap; local thick = Settings.CrosshairThickness
@@ -523,7 +511,6 @@ Connect(RunService.RenderStepped, function(dt)
 		if Settings.SpeedHack then myHum.WalkSpeed = Settings.SpeedValue else myHum.WalkSpeed = 16 end
 	end
 
-	-- Auto Target Nearest
 	if Settings.AutoTargetNearest and myRoot then
 		local closestDist = Settings.AutoTargetRange
 		local closestPlayer = nil
@@ -533,17 +520,14 @@ Connect(RunService.RenderStepped, function(dt)
 				local root = char and char:FindFirstChild("HumanoidRootPart")
 				if root then
 					local dist = (root.Position - myRoot.Position).Magnitude
-					if dist < closestDist then
-						closestDist = dist
-						closestPlayer = player
-					end
+					if dist < closestDist then closestDist = dist; closestPlayer = player end
 				end
 			end
 		end
 		if closestPlayer then CurrentTarget = closestPlayer.UserId end
 	end
 
-	-- Freecam / Spectate Logic
+	-- TRUE FREE-CAM SPECTATE LOGIC
 	if SpectatingPlayer then
 		local mouseDelta = UserInputService:GetMouseDelta()
 		FreecamYaw = FreecamYaw - mouseDelta.X * 0.003
@@ -569,7 +553,6 @@ Connect(RunService.RenderStepped, function(dt)
 		cam.CameraType = Enum.CameraType.Custom
 	end
 
-	-- Distance Alert
 	local closestAlertPlayer, closestAlertDist = nil, math.huge
 	if Settings.DistanceAlert and myRoot then
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -586,11 +569,9 @@ Connect(RunService.RenderStepped, function(dt)
 	end
 	if closestAlertPlayer then DistanceAlertLabel.Visible = true; local dVal = (Settings.DistanceUnit == "METERS") and (closestAlertDist * 0.28) or closestAlertDist; DistanceAlertLabel.Text = "⚠ " .. closestAlertPlayer.Name .. " • " .. string.format("%.0f", dVal) .. ((Settings.DistanceUnit == "METERS") and "m" or "st") else DistanceAlertLabel.Visible = false end
 
-	-- Clear Arrows
 	for _, a in ipairs(ActiveArrows) do a.Visible = false; table.insert(ArrowPool, a) end
 	ActiveArrows = {}
 
-	-- Target Laser
 	local targetPlayerObj = nil
 	if Settings.TargetLaser and CurrentTarget ~= "ALL" then targetPlayerObj = Players:GetPlayerByUserId(CurrentTarget) end
 	if targetPlayerObj and targetPlayerObj.Character and targetPlayerObj.Character:FindFirstChild("HumanoidRootPart") and myRoot then
@@ -602,26 +583,24 @@ Connect(RunService.RenderStepped, function(dt)
 		else TargetLaserLine.Visible = false end
 	else TargetLaserLine.Visible = false end
 
-	-- ESP Loop
-	pcall(function()
-		for _, player in ipairs(Players:GetPlayers()) do
-			if player == LocalPlayer then continue end
+	-- FIXED ESP LOOP (Pcall inside loop so one broken player doesn't hide everyone)
+	for _, player in ipairs(Players:GetPlayers()) do
+		pcall(function()
+			if player == LocalPlayer then return end
 			local entry = PlayerEsp[player.UserId] or CreateEspObjects(player.UserId)
 			local blip = GetRadarBlip(player.UserId)
 			local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local root = char and char:FindFirstChild("HumanoidRootPart"); local head = char and char:FindFirstChild("Head")
 			local tracked = char and hum and hum.Health > 0 and root and cam
-			if not tracked then entry.holder.Visible = false; blip.Visible = false; continue end
+			if not tracked then entry.holder.Visible = false; blip.Visible = false; return end
 
 			local distStuds = myRoot and (root.Position - myRoot.Position).Magnitude or 0
 			
-			-- ESP Preview Fix (Bypasses filters)
 			local isPreview = Settings.ESPPreview
 			if not isPreview then
-				if Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; continue end
-				if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; continue end
+				if Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; return end
+				if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; return end
 			end
 
-			-- Player Chams (Wallhack)
 			if Settings.PlayerChams then
 				local highlight = char:FindFirstChild("H3Highlight")
 				if not highlight then
@@ -639,7 +618,6 @@ Connect(RunService.RenderStepped, function(dt)
 				if highlight then highlight:Destroy() end
 			end
 
-			-- Target Highlight Color
 			local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
 			local color = isTarget and HighlightColor or Accent
 
@@ -660,7 +638,7 @@ Connect(RunService.RenderStepped, function(dt)
 			local botWorld = entry.smoothPos - Vector3.new(0, 3, 0)
 			local rootScreen, rootOnScreen = cam:WorldToViewportPoint(entry.smoothPos)
 			local topScreen = cam:WorldToViewportPoint(topWorld); local botScreen = cam:WorldToViewportPoint(botWorld)
-			if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; continue end
+			if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; return end
 
 			entry.holder.Visible = true
 			local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500); local boxWidth = math.clamp(boxHeight * 0.58, 10, 350)
@@ -686,7 +664,6 @@ Connect(RunService.RenderStepped, function(dt)
 			if Settings.Names then table.insert(lines, player.DisplayName) end
 			if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end
 			if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end
-			-- Weapon ESP (Held + Backpack)
 			if Settings.WeaponESP then
 				local tool = char:FindFirstChildOfClass("Tool") or player.Backpack:FindFirstChildOfClass("Tool")
 				if tool then table.insert(lines, "[ " .. tool.Name .. " ]") end
@@ -732,7 +709,6 @@ Connect(RunService.RenderStepped, function(dt)
 				end
 			end
 
-			-- Directional Arrows
 			if Settings.DirectionalArrows and not rootOnScreen then
 				local arrow = GetArrow()
 				local vpSize = cam.ViewportSize
@@ -751,11 +727,10 @@ Connect(RunService.RenderStepped, function(dt)
 				arrow.BackgroundColor3 = color
 				table.insert(ActiveArrows, arrow)
 			end
-		end
-	end)
+		end)
+	end
 end)
 
--- Freecam Input Handling
 Connect(UserInputService.InputBegan, function(input, gameProcessed)
 	if gameProcessed then return end
 	
