@@ -32,6 +32,8 @@ local Defaults = {
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
 	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
 	DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
+	-- NEW FEATURES
+	NoFallDamage = false, PlayerChams = false,
 }
 
 local Settings = {}
@@ -66,8 +68,6 @@ local R6Bones = { {"Head", "Torso"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm
 
 local CurrentTarget = "ALL"
 local SpectatingPlayer = nil
-
--- Freecam Variables
 local FreecamPos = Vector3.new(0, 10, 0)
 local FreecamYaw = 0
 local FreecamPitch = 0
@@ -319,8 +319,8 @@ local function RefreshPlayers()
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
-CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Animated Tracers", "Animated"); CreateToggle(VisualsPage, "Item ESP (Tools)", "ItemESP")
-CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
+CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Dropped)", "ItemESP")
+CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
@@ -332,20 +332,25 @@ CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Wate
 
 CreateSection(MiscPage, "SESSION & MOVEMENT")
 CreateToggle(MiscPage, "Change Camera FOV", "FOVEnabled"); CreateNumberInput(MiscPage, "FOV Value (Zoom)", "FOVValue", 40, 120)
-CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip"); CreateToggle(MiscPage, "Speed Hack", "SpeedHack"); CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200); CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
+CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip"); CreateToggle(MiscPage, "Speed Hack", "SpeedHack"); CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200)
+CreateToggle(MiscPage, "No Fall Damage", "NoFallDamage") -- NEW
+CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
+
 local ServerHopBtn = CreateButton(MiscPage, "Server Hop (Rejoin)")
 ServerHopBtn.MouseButton1Click:Connect(function()
 	PlayClick()
-	pcall(function()
-		local res = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortToken=&cursor=&limit=100"))
-		if res and res.data then
-			for _, server in ipairs(res.data) do
-				if server.id ~= game.JobId and server.playing < server.maxPlayers then
-					TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id)
-					break
+	task.spawn(function()
+		pcall(function()
+			local res = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortToken=&cursor=&limit=100"))
+			if res and res.data then
+				for _, server in ipairs(res.data) do
+					if server.id ~= game.JobId and server.playing < server.maxPlayers then
+						TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id)
+						break
+					end
 				end
 			end
-		end
+		end)
 	end)
 end)
 
@@ -407,6 +412,24 @@ MinimizeBtn.MouseButton1Click:Connect(function() minimized = not minimized; Side
 CloseBtn.MouseButton1Click:Connect(function() Running = false; for _, conn in ipairs(Connections) do pcall(function() conn:Disconnect() end) end; pcall(function() Gui:Destroy(); Overlay:Destroy(); ToggleGui:Destroy() end); PlayClick() end)
 
 -- ==========================================
+-- NO FALL DAMAGE LOGIC
+-- ==========================================
+local function SetupNoFall(hum)
+	if hum then
+		hum.StateChanged:Connect(function(old, new)
+			if Settings.NoFallDamage and new == Enum.HumanoidStateType.Landed then
+				hum:ChangeState(Enum.HumanoidStateType.Running)
+			end
+		end)
+	end
+end
+LocalPlayer.CharacterAdded:Connect(function(char)
+	local hum = char:WaitForChild("Humanoid", 5)
+	SetupNoFall(hum)
+end)
+if LocalPlayer.Character then SetupNoFall(LocalPlayer.Character:FindFirstChildOfClass("Humanoid")) end
+
+-- ==========================================
 -- ESP & RENDER LOOP
 -- ==========================================
 local EspContainer = Instance.new("Frame"); EspContainer.Name = "EspContainer"; EspContainer.Size = UDim2.fromScale(1, 1); EspContainer.BackgroundTransparency = 1; EspContainer.Parent = Overlay
@@ -439,7 +462,7 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	vFrame.Visible = true; hFrame.Visible = true
 end
 
--- Optimized Item ESP
+-- Optimized Item ESP (No Lag)
 local ItemHighlights = {}
 local function AddItemHighlight(obj)
 	if not ItemHighlights[obj] then 
@@ -490,7 +513,7 @@ Connect(RunService.RenderStepped, function(dt)
 		if Settings.SpeedHack then myHum.WalkSpeed = Settings.SpeedValue else myHum.WalkSpeed = 16 end
 	end
 
-	-- Auto Target Nearest (Fixed)
+	-- Auto Target Nearest
 	if Settings.AutoTargetNearest and myRoot then
 		local closestDist = Settings.AutoTargetRange
 		local closestPlayer = nil
@@ -510,7 +533,7 @@ Connect(RunService.RenderStepped, function(dt)
 		if closestPlayer then CurrentTarget = closestPlayer.UserId end
 	end
 
-	-- Freecam / Spectate Logic (Fixed - Fully Movable)
+	-- Freecam / Spectate Logic
 	if SpectatingPlayer then
 		local mouseDelta = UserInputService:GetMouseDelta()
 		FreecamYaw = FreecamYaw - mouseDelta.X * 0.003
@@ -588,7 +611,25 @@ Connect(RunService.RenderStepped, function(dt)
 				if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; continue end
 			end
 
-			-- Target Highlight Fix
+			-- Player Chams (Wallhack)
+			if Settings.PlayerChams then
+				local highlight = char:FindFirstChild("H3Highlight")
+				if not highlight then
+					highlight = Instance.new("Highlight")
+					highlight.Name = "H3Highlight"
+					highlight.Parent = char
+				end
+				local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
+				highlight.FillColor = isTarget and HighlightColor or Accent
+				highlight.OutlineColor = Color3.new(1,1,1)
+				highlight.FillTransparency = 0.6
+				highlight.OutlineTransparency = 0
+			else
+				local highlight = char:FindFirstChild("H3Highlight")
+				if highlight then highlight:Destroy() end
+			end
+
+			-- Target Highlight Color
 			local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
 			local color = isTarget and HighlightColor or Accent
 
@@ -635,8 +676,9 @@ Connect(RunService.RenderStepped, function(dt)
 			if Settings.Names then table.insert(lines, player.DisplayName) end
 			if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end
 			if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end
+			-- Weapon ESP (Held + Backpack)
 			if Settings.WeaponESP then
-				local tool = char:FindFirstChildOfClass("Tool")
+				local tool = char:FindFirstChildOfClass("Tool") or player.Backpack:FindFirstChildOfClass("Tool")
 				if tool then table.insert(lines, "[ " .. tool.Name .. " ]") end
 			end
 			if Settings.Distance then
@@ -680,7 +722,7 @@ Connect(RunService.RenderStepped, function(dt)
 				end
 			end
 
-			-- Directional Arrows (Bottom of Screen)
+			-- Directional Arrows
 			if Settings.DirectionalArrows and not rootOnScreen then
 				local arrow = GetArrow()
 				local vpSize = cam.ViewportSize
@@ -743,12 +785,5 @@ Connect(UserInputService.InputEnded, function(input)
 		end
 	end
 end)
-
--- Initial Item ESP Scan
-if Settings.ItemESP then
-	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle")) then AddItemHighlight(obj) end
-	end
-end
 
 RefreshPlayers()
