@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
+local GuiService = game:GetService("GuiService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
@@ -30,8 +31,9 @@ local Defaults = {
 	CornerBoxes = false, CornerBoxLength = 14, AutoTargetNearest = false,
 	AutoTargetRange = 500, DistanceAlert = false, DistanceAlertRange = 30,
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
-	-- NEW FEATURES
 	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
+	-- NEW FEATURES
+	DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
 }
 
 local Settings = {}
@@ -65,6 +67,7 @@ local R15Bones = { {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"}, {"Upper
 local R6Bones = { {"Head", "Torso"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm"}, {"Torso", "Left Leg"}, {"Torso", "Right Leg"} }
 
 local CurrentTarget = "ALL"
+local SpectatingPlayer = nil -- NEW
 local Running, FPSValue, FrameCount, FPSTimer, PingValue = true, 0, 0, 0, 0
 local LogLines, Connections = {}, {}
 
@@ -226,34 +229,38 @@ local WatermarkLabel = Label(WatermarkBg, "Made by @itsrealsomthing", 11, Color3
 local HudStatsBg = Instance.new("Frame"); HudStatsBg.BackgroundColor3 = Color3.fromRGB(12, 12, 16); HudStatsBg.BackgroundTransparency = 0.2; HudStatsBg.BorderSizePixel = 0; HudStatsBg.AnchorPoint = Vector2.new(1, 0); HudStatsBg.Position = UDim2.new(1, -16, 0, 46); HudStatsBg.Size = UDim2.fromOffset(240, 26); HudStatsBg.Visible = Settings.FPS or Settings.PlayerCounter or Settings.PingDisplay; HudStatsBg.Parent = Overlay; Corner(HudStatsBg, 6); Bind(Stroke(HudStatsBg, Accent, 1), "Color")
 local HudStatsLabel = Label(HudStatsBg, "", 11, Color3.fromRGB(235, 235, 240), Enum.Font.GothamBold); HudStatsLabel.Size = UDim2.new(1, -12, 1, 0); HudStatsLabel.Position = UDim2.fromOffset(6, 0); HudStatsLabel.TextXAlignment = Enum.TextXAlignment.Left
 
--- FOV Circle
 local FOVFrame = Instance.new("Frame"); FOVFrame.Name = "FOV"; FOVFrame.AnchorPoint = Vector2.new(0.5, 0.5); FOVFrame.Position = UDim2.fromScale(0.5, 0.5); FOVFrame.Size = UDim2.fromOffset(Settings.FOVSize, Settings.FOVSize); FOVFrame.BackgroundTransparency = 1; FOVFrame.Visible = Settings.FOVEnabled; FOVFrame.Parent = Overlay; Corner(FOVFrame, 99)
 local FOVStroke = Stroke(FOVFrame, Accent, 2); FOVStroke.Transparency = Settings.FOVTransparency
 
--- Crosshair
 local CrosshairFrame = Instance.new("Frame"); CrosshairFrame.Name = "Crosshair"; CrosshairFrame.AnchorPoint = Vector2.new(0.5, 0.5); CrosshairFrame.Position = UDim2.fromScale(0.5, 0.5); CrosshairFrame.Size = UDim2.fromOffset(120, 120); CrosshairFrame.BackgroundTransparency = 1; CrosshairFrame.Visible = Settings.Crosshair; CrosshairFrame.Parent = Overlay
 local ChTop = Instance.new("Frame"); ChTop.BorderSizePixel = 0; ChTop.Parent = CrosshairFrame
 local ChBottom = Instance.new("Frame"); ChBottom.BorderSizePixel = 0; ChBottom.Parent = CrosshairFrame
 local ChLeft = Instance.new("Frame"); ChLeft.BorderSizePixel = 0; ChLeft.Parent = CrosshairFrame
 local ChRight = Instance.new("Frame"); ChRight.BorderSizePixel = 0; ChRight.Parent = CrosshairFrame
 
--- Distance Alert
 local DistanceAlertLabel = Label(Overlay, "", 11, Color3.fromRGB(255, 80, 80), Enum.Font.GothamBold)
 DistanceAlertLabel.AnchorPoint = Vector2.new(0.5, 0); DistanceAlertLabel.Position = UDim2.new(0.5, 0, 0, 50); DistanceAlertLabel.Size = UDim2.fromOffset(200, 24); DistanceAlertLabel.BackgroundColor3 = Color3.fromRGB(25, 10, 10); DistanceAlertLabel.BackgroundTransparency = 0.2; DistanceAlertLabel.Visible = false; DistanceAlertLabel.TextStrokeTransparency = 0.4; Corner(DistanceAlertLabel, 6); Stroke(DistanceAlertLabel, Color3.fromRGB(255, 65, 80), 1)
 
--- Radar
+-- Radar (Fixed: No sweep, no blips)
 local RadarFrame = Instance.new("Frame"); RadarFrame.Name = "Radar"; RadarFrame.AnchorPoint = Vector2.new(1, 0); RadarFrame.Position = UDim2.new(1, -16, 0, 80); RadarFrame.Size = UDim2.fromOffset(Settings.RadarSize, Settings.RadarSize); RadarFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 15); RadarFrame.BackgroundTransparency = 0.2; RadarFrame.BorderSizePixel = 0; RadarFrame.Visible = Settings.Radar; RadarFrame.Parent = Overlay; Corner(RadarFrame, 99); Stroke(RadarFrame, Accent, 2)
 for i = 1, 3 do local ring = Instance.new("Frame"); ring.Size = UDim2.fromScale(i/3, i/3); ring.Position = UDim2.fromScale(0.5 - i/6, 0.5 - i/6); ring.BackgroundTransparency = 1; ring.BorderSizePixel = 0; ring.Parent = RadarFrame; Stroke(ring, Color3.fromRGB(255,255,255), 0.5).Transparency = 0.8 end
 local hLine = Instance.new("Frame"); hLine.Size = UDim2.new(1, 0, 0, 1); hLine.Position = UDim2.new(0, 0, 0.5, 0); hLine.BackgroundColor3 = Color3.new(1,1,1); hLine.BackgroundTransparency = 0.7; hLine.BorderSizePixel = 0; hLine.Parent = RadarFrame
 local vLine = Instance.new("Frame"); vLine.Size = UDim2.new(0, 1, 1, 0); vLine.Position = UDim2.new(0.5, 0, 0, 0); vLine.BackgroundColor3 = Color3.new(1,1,1); vLine.BackgroundTransparency = 0.7; vLine.BorderSizePixel = 0; vLine.Parent = RadarFrame
-local RadarSweep = Instance.new("Frame"); RadarSweep.Size = UDim2.new(0.5, 0, 0, 2); RadarSweep.Position = UDim2.new(0.5, 0, 0.5, 0); RadarSweep.BackgroundColor3 = Accent; RadarSweep.BorderSizePixel = 0; RadarSweep.ZIndex = 2; RadarSweep.Parent = RadarFrame
 local meDot = Instance.new("Frame"); meDot.AnchorPoint = Vector2.new(0.5, 0.5); meDot.Size = UDim2.fromOffset(8, 8); meDot.Position = UDim2.new(0.5, 0, 0.5, 0); meDot.BackgroundColor3 = Color3.new(1,1,1); meDot.BorderSizePixel = 0; meDot.ZIndex = 3; meDot.Parent = RadarFrame; Corner(meDot, 99); Stroke(meDot, Accent, 1)
-local RadarBlips = {}
-local function GetRadarBlip(userId)
-	if RadarBlips[userId] then return RadarBlips[userId] end
-	local dot = Instance.new("Frame"); dot.AnchorPoint = Vector2.new(0.5, 0.5); dot.Size = UDim2.fromOffset(6, 6); dot.BorderSizePixel = 0; dot.ZIndex = 4; dot.Visible = false; dot.Parent = RadarFrame; Corner(dot, 99)
-	local glow = Instance.new("UIStroke"); glow.Color = Accent; glow.Thickness = 2; glow.Transparency = 0.5; glow.Parent = dot; RadarBlips[userId] = dot; return dot
+
+-- Directional Arrows Container
+local ArrowContainer = Instance.new("Frame"); ArrowContainer.Name = "Arrows"; ArrowContainer.Size = UDim2.fromScale(1, 1); ArrowContainer.BackgroundTransparency = 1; ArrowContainer.Parent = Overlay
+local ArrowPool = {}
+local function GetArrow()
+	local a = table.remove(ArrowPool)
+	if not a then
+		a = Instance.new("Frame"); a.Size = UDim2.fromOffset(24, 12); a.BackgroundColor3 = Accent; a.BorderSizePixel = 0; a.AnchorPoint = Vector2.new(0.5, 0.5); a.Parent = ArrowContainer
+		Corner(a, 2)
+	end
+	a.Visible = false
+	return a
 end
+local ActiveArrows = {}
 
 -- ==========================================
 -- POPULATE PAGES
@@ -265,63 +272,51 @@ CreateSection(PlayersPage, "PLAYER LIST")
 local PlayerSearch = Instance.new("TextBox"); PlayerSearch.Size = UDim2.new(1, 0, 0, 36); PlayerSearch.BackgroundColor3 = Color3.fromRGB(22, 22, 30); PlayerSearch.PlaceholderText = "Search players..."; PlayerSearch.PlaceholderColor3 = Color3.fromRGB(100, 100, 120); PlayerSearch.Text = ""; PlayerSearch.TextColor3 = Color3.new(1,1,1); PlayerSearch.Font = Enum.Font.GothamMedium; PlayerSearch.TextSize = 12; PlayerSearch.BorderSizePixel = 0; PlayerSearch.Parent = PlayersPage; Corner(PlayerSearch, 8)
 local PlayerListScroll = Instance.new("ScrollingFrame"); PlayerListScroll.Size = UDim2.new(1, 0, 0, 200); PlayerListScroll.BackgroundTransparency = 1; PlayerListScroll.BorderSizePixel = 0; PlayerListScroll.ScrollBarThickness = 4; PlayerListScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayerListScroll.Parent = PlayersPage; PlayerListScroll.ScrollBarImageColor3 = Accent; AddListLayout(PlayerListScroll)
 
+local SpectateExitBtn = CreateButton(PlayersPage, "EXIT SPECTATE MODE")
+SpectateExitBtn.Visible = false
+SpectateExitBtn.MouseButton1Click:Connect(function() SpectatingPlayer = nil; SpectateExitBtn.Visible = false; PlayClick() end)
+
 local function RefreshPlayers()
 	for _, child in ipairs(PlayerListScroll:GetChildren()) do if child:IsA("Frame") or child:IsA("TextButton") then child:Destroy() end end
 	local search = string.lower(PlayerSearch.Text)
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player ~= LocalPlayer and (search == "" or string.find(string.lower(player.DisplayName), search, 1, true)) then
-			local row = Instance.new("Frame"); row.Size = UDim2.new(1, 0, 0, 40); row.BackgroundColor3 = Color3.fromRGB(25, 25, 32); row.BorderSizePixel = 0; row.Parent = PlayerListScroll; Corner(row, 6)
-			local nameBtn = Instance.new("TextButton"); nameBtn.Size = UDim2.new(1, -80, 1, 0); nameBtn.BackgroundColor3 = Color3.fromRGB(0,0,0,0); nameBtn.Text = "  " .. player.DisplayName; nameBtn.TextColor3 = Color3.new(1,1,1); nameBtn.Font = Enum.Font.GothamMedium; nameBtn.TextSize = 12; nameBtn.TextXAlignment = Enum.TextXAlignment.Left; nameBtn.Parent = row
-			local tpBtn = Instance.new("TextButton"); tpBtn.Size = UDim2.fromOffset(70, 28); tpBtn.Position = UDim2.new(1, -75, 0.5, -14); tpBtn.BackgroundColor3 = Accent; tpBtn.Text = "TELEPORT"; tpBtn.TextColor3 = Color3.new(1,1,1); tpBtn.Font = Enum.Font.GothamBold; tpBtn.TextSize = 10; tpBtn.Parent = row; Corner(tpBtn, 6)
-			tpBtn.MouseButton1Click:Connect(function()
-				if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-					LocalPlayer.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0)
-					PlayClick()
-				end
-			end)
+			local row = Instance.new("Frame"); row.Size = UDim2.new(1, 0, 0, 70); row.BackgroundColor3 = Color3.fromRGB(25, 25, 32); row.BorderSizePixel = 0; row.Parent = PlayerListScroll; Corner(row, 6)
+			local nameBtn = Instance.new("TextButton"); nameBtn.Size = UDim2.new(1, 0, 0, 25); nameBtn.BackgroundColor3 = Color3.fromRGB(0,0,0,0); nameBtn.Text = "  " .. player.DisplayName; nameBtn.TextColor3 = Color3.new(1,1,1); nameBtn.Font = Enum.Font.GothamMedium; nameBtn.TextSize = 12; nameBtn.TextXAlignment = Enum.TextXAlignment.Left; nameBtn.Parent = row
+			nameBtn.MouseButton1Click:Connect(function() CurrentTarget = player.UserId; PlayClick() end)
+			
+			local btnRow = Instance.new("Frame"); btnRow.Size = UDim2.new(1, 0, 0, 30); btnRow.Position = UDim2.new(0, 0, 1, -30); btnRow.BackgroundTransparency = 1; btnRow.Parent = row
+			local btnLayout = Instance.new("UIListLayout"); btnLayout.FillDirection = Enum.FillDirection.Horizontal; btnLayout.Padding = UDim.new(0, 5); btnLayout.Parent = btnRow
+			
+			local function MiniBtn(text, color, func)
+				local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(70, 25); b.BackgroundColor3 = color; b.Text = text; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.Parent = btnRow; Corner(b, 4)
+				b.MouseButton1Click:Connect(func)
+			end
+			MiniBtn("Teleport", Accent, function() if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then LocalPlayer.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0) end; PlayClick() end)
+			MiniBtn("Spectate", Color3.fromRGB(65, 145, 255), function() SpectatingPlayer = player; SpectateExitBtn.Visible = true; PlayClick() end)
+			MiniBtn("Copy ID", Color3.fromRGB(100, 100, 110), function() pcall(setclipboard, tostring(player.UserId)); PlayClick() end)
+			MiniBtn("Profile", Color3.fromRGB(100, 100, 110), function() pcall(function() GuiService:OpenBrowserWindow("https://www.roblox.com/users/" .. player.UserId .. "/profile") end); PlayClick() end)
 		end
 	end
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
 CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Animated Tracers", "Animated"); CreateToggle(VisualsPage, "Item ESP (Tools)", "ItemESP")
+CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
-
 CreateSection(HealthPage, "HEALTH"); CreateToggle(HealthPage, "Health Bar", "HealthBar"); CreateToggle(HealthPage, "Health Text", "HealthText"); CreateNumberInput(HealthPage, "Bar Width", "HealthBarWidth", 2, 10)
-
 CreateSection(DistancePage, "DISTANCE"); CreateToggle(DistancePage, "Show Distance", "Distance"); CreateToggle(DistancePage, "Speed ESP", "SpeedESP"); CreateNumberInput(DistancePage, "Text Size", "DistanceTextSize", 8, 18)
-
 CreateSection(FiltersPage, "FILTERS"); CreateToggle(FiltersPage, "Hide Teammates", "HideTeammates"); CreateToggle(FiltersPage, "Distance Alert", "DistanceAlert"); CreateNumberInput(FiltersPage, "Max Distance", "MaxDistance", 0, 10000); CreateNumberInput(FiltersPage, "Alert Range", "DistanceAlertRange", 5, 200)
-
 CreateSection(RadarPage, "RADAR SETTINGS"); CreateToggle(RadarPage, "Enable Radar", "Radar"); CreateNumberInput(RadarPage, "Radar Size", "RadarSize", 80, 300); CreateNumberInput(RadarPage, "Radar Range", "RadarRange", 30, 1000)
-
 CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Watermark"); CreateToggle(HudPage, "FPS Counter", "FPS"); CreateToggle(HudPage, "Player Counter", "PlayerCounter"); CreateToggle(HudPage, "Ping Display", "PingDisplay"); CreateToggle(HudPage, "Crosshair", "Crosshair")
 
 CreateSection(MiscPage, "SESSION & MOVEMENT")
-CreateToggle(MiscPage, "Custom FOV", "FOVEnabled")
-CreateNumberInput(MiscPage, "FOV Circle Size", "FOVSize", 50, 1000)
-CreateNumberInput(MiscPage, "FOV Transparency", "FOVTransparency", 0, 1)
-CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip")
-CreateToggle(MiscPage, "Speed Hack", "SpeedHack")
-CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200)
-CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
+CreateToggle(MiscPage, "Custom FOV", "FOVEnabled"); CreateNumberInput(MiscPage, "FOV Circle Size", "FOVSize", 50, 1000); CreateNumberInput(MiscPage, "FOV Transparency", "FOVTransparency", 0, 1)
+CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip"); CreateToggle(MiscPage, "Speed Hack", "SpeedHack"); CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200); CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
 local ServerHopBtn = CreateButton(MiscPage, "Server Hop (Rejoin)")
-ServerHopBtn.MouseButton1Click:Connect(function()
-	pcall(function()
-		local servers = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortToken=&cursor=&limit=100&excludeFullGames=true"))
-		if servers.data and #servers.data > 0 then
-			for i, v in pairs(servers.data) do
-				if v.id ~= game.JobId then
-					TeleportService:TeleportToPlaceInstance(game.PlaceId, v.id)
-					break
-				end
-			end
-		end
-	end)
-	PlayClick()
-end)
+ServerHopBtn.MouseButton1Click:Connect(function() pcall(function() local servers = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortToken=&cursor=&limit=100&excludeFullGames=true")); if servers.data and #servers.data > 0 then for i, v in pairs(servers.data) do if v.id ~= game.JobId then TeleportService:TeleportToPlaceInstance(game.PlaceId, v.id); break end end end end); PlayClick() end)
 
 CreateSection(AdvancedPage, "COMBAT"); CreateToggle(AdvancedPage, "Auto-Target Nearest", "AutoTargetNearest"); CreateToggle(AdvancedPage, "Target Highlight", "TargetHighlight"); CreateToggle(AdvancedPage, "ESP Preview", "ESPPreview"); CreateNumberInput(AdvancedPage, "Auto-Target Range", "AutoTargetRange", 20, 2000)
 
@@ -329,9 +324,7 @@ CreateSection(KeybindsPage, "HOTKEYS")
 local KeybindButtons = {}
 for _, action in ipairs(KeybindActions) do
 	local b = CreateButton(KeybindsPage, "  " .. action.label .. ": " .. (Keybinds[action.id] and Keybinds[action.id].Name or "NONE"))
-	b.TextXAlignment = Enum.TextXAlignment.Left
-	b.MouseButton1Click:Connect(function() ListeningFor = action.id; PlayClick() end)
-	KeybindButtons[action.id] = b
+	b.TextXAlignment = Enum.TextXAlignment.Left; b.MouseButton1Click:Connect(function() ListeningFor = action.id; PlayClick() end); KeybindButtons[action.id] = b
 end
 
 CreateSection(ConfigPage, "CONFIGURATION")
@@ -379,11 +372,11 @@ local function CreateEspObjects(userId)
 	local hpBack = Instance.new("Frame"); hpBack.BackgroundColor3 = Color3.fromRGB(20, 20, 25); hpBack.BorderSizePixel = 0; hpBack.Parent = holder
 	local hpFill = Instance.new("Frame"); hpFill.BackgroundColor3 = Color3.fromRGB(75, 230, 125); hpFill.BorderSizePixel = 0; hpFill.Parent = hpBack
 	local infoLabel = Label(holder, "", 11, Color3.new(1, 1, 1), Enum.Font.GothamBold); infoLabel.TextStrokeTransparency = 0.5; infoLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
-	local tagLabel = Label(holder, "", 9, Color3.fromRGB(255, 220, 80), Enum.Font.GothamBold); tagLabel.TextStrokeTransparency = 0.5; tagLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+	local ageLabel = Label(holder, "", 9, Color3.fromRGB(200, 200, 210), Enum.Font.GothamBold); ageLabel.TextStrokeTransparency = 0.8; ageLabel.TextStrokeColor3 = Color3.new(0,0,0) -- NEW
 	local tracer = Instance.new("Frame"); tracer.AnchorPoint = Vector2.new(0.5, 0.5); tracer.BorderSizePixel = 0; tracer.Parent = holder
 	local headDot = Instance.new("Frame"); headDot.AnchorPoint = Vector2.new(0.5, 0.5); headDot.BorderSizePixel = 0; headDot.Visible = false; headDot.Parent = holder; Corner(headDot, 99)
 	local boneLines = {}; for i = 1, 16 do local bLine = Instance.new("Frame"); bLine.AnchorPoint = Vector2.new(0.5, 0.5); bLine.BorderSizePixel = 0; bLine.Parent = holder; boneLines[i] = bLine end
-	local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, tagLabel = tagLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil }; PlayerEsp[userId] = entry; return entry
+	local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, ageLabel = ageLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil }; PlayerEsp[userId] = entry; return entry
 end
 
 local function DrawLineFrame(frame, p1, p2, thickness, color, transparency)
@@ -400,8 +393,8 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	vFrame.Visible = true; hFrame.Visible = true
 end
 
--- Item ESP Storage
 local ItemHighlights = {}
+local TargetLaserLine = Instance.new("Frame"); TargetLaserLine.AnchorPoint = Vector2.new(0.5, 0.5); TargetLaserLine.BorderSizePixel = 0; TargetLaserLine.BackgroundColor3 = Accent; TargetLaserLine.BackgroundTransparency = 0.3; TargetLaserLine.ZIndex = 5; TargetLaserLine.Parent = Overlay; Stroke(TargetLaserLine, Accent, 1)
 
 Connect(RunService.RenderStepped, function(dt)
 	if not Running then return end
@@ -410,58 +403,38 @@ Connect(RunService.RenderStepped, function(dt)
 
 	if Settings.Rainbow then Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1); for _, item in ipairs(AccentBound) do if item.Object and item.Object.Parent then item.Object[item.Property] = Accent end end end
 
-	-- Update FOV
-	FOVFrame.Visible = Settings.FOVEnabled
-	FOVFrame.Size = UDim2.fromOffset(Settings.FOVSize, Settings.FOVSize)
-	FOVStroke.Color = Accent
-	FOVStroke.Transparency = Settings.FOVTransparency
+	FOVFrame.Visible = Settings.FOVEnabled; FOVFrame.Size = UDim2.fromOffset(Settings.FOVSize, Settings.FOVSize); FOVStroke.Color = Accent; FOVStroke.Transparency = Settings.FOVTransparency
 
-	-- Update Crosshair
 	CrosshairFrame.Visible = Settings.Crosshair
 	local col = Settings.CrosshairColor == "ACCENT" and Accent or (Settings.CrosshairColor == "WHITE" and Color3.new(1,1,1) or (Settings.CrosshairColor == "GREEN" and Color3.fromRGB(75, 230, 125) or (Settings.CrosshairColor == "RED" and Color3.fromRGB(255, 65, 80) or Color3.fromRGB(70, 220, 255))))
 	local style = Settings.CrosshairStyle; local size = Settings.CrosshairSize; local gap = Settings.CrosshairGap; local thick = Settings.CrosshairThickness
-	local isCross = (style == "CROSS")
-	ChTop.Visible = isCross; ChBottom.Visible = isCross; ChLeft.Visible = isCross; ChRight.Visible = isCross
+	local isCross = (style == "CROSS"); ChTop.Visible = isCross; ChBottom.Visible = isCross; ChLeft.Visible = isCross; ChRight.Visible = isCross
 	if isCross then
 		ChTop.BackgroundColor3 = col; ChBottom.BackgroundColor3 = col; ChLeft.BackgroundColor3 = col; ChRight.BackgroundColor3 = col
-		ChTop.Size = UDim2.fromOffset(thick, size); ChTop.Position = UDim2.new(0.5, -thick/2, 0.5, -(gap+size))
-		ChBottom.Size = UDim2.fromOffset(thick, size); ChBottom.Position = UDim2.new(0.5, -thick/2, 0.5, gap)
-		ChLeft.Size = UDim2.fromOffset(size, thick); ChLeft.Position = UDim2.new(0.5, -(gap+size), 0.5, -thick/2)
-		ChRight.Size = UDim2.fromOffset(size, thick); ChRight.Position = UDim2.new(0.5, gap, 0.5, -thick/2)
+		ChTop.Size = UDim2.fromOffset(thick, size); ChTop.Position = UDim2.new(0.5, -thick/2, 0.5, -(gap+size)); ChBottom.Size = UDim2.fromOffset(thick, size); ChBottom.Position = UDim2.new(0.5, -thick/2, 0.5, gap)
+		ChLeft.Size = UDim2.fromOffset(size, thick); ChLeft.Position = UDim2.new(0.5, -(gap+size), 0.5, -thick/2); ChRight.Size = UDim2.fromOffset(size, thick); ChRight.Position = UDim2.new(0.5, gap, 0.5, -thick/2)
 	end
 
-	-- Update HUD & Watermark
-	WatermarkBg.Visible = Settings.Watermark
-	HudStatsBg.Visible = Settings.FPS or Settings.PlayerCounter or Settings.PingDisplay
-	local hudParts = {}
-	if Settings.FPS then table.insert(hudParts, "FPS: " .. tostring(FPSValue)) end
-	if Settings.PlayerCounter then table.insert(hudParts, "PLAYERS: " .. tostring(#Players:GetPlayers())) end
-	if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end
-	HudStatsLabel.Text = table.concat(hudParts, "  |  ")
+	WatermarkBg.Visible = Settings.Watermark; HudStatsBg.Visible = Settings.FPS or Settings.PlayerCounter or Settings.PingDisplay
+	local hudParts = {}; if Settings.FPS then table.insert(hudParts, "FPS: " .. tostring(FPSValue)) end; if Settings.PlayerCounter then table.insert(hudParts, "PLAYERS: " .. tostring(#Players:GetPlayers())) end; if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end; HudStatsLabel.Text = table.concat(hudParts, "  |  ")
 
-	-- Update Radar
 	RadarFrame.Visible = Settings.Radar; RadarFrame.Size = UDim2.fromOffset(Settings.RadarSize, Settings.RadarSize)
-	if Settings.Radar then RadarSweep.Rotation = (os.clock() * 60) % 360 end
+	-- Radar sweep and blips removed as requested
 
-	local myChar = LocalPlayer.Character; local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-	local radarRadius = Settings.RadarSize * 0.5 - 8
-
-	-- Noclip & Speed Logic
+	local myChar = LocalPlayer.Character; local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart"); local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+	
 	if myRoot and myHum then
-		if Settings.Noclip then
-			for _, part in pairs(myChar:GetDescendants()) do
-				if part:IsA("BasePart") then part.CanCollide = false end
-			end
-		end
-		if Settings.SpeedHack then
-			myHum.WalkSpeed = Settings.SpeedValue
-		else
-			myHum.WalkSpeed = 16 -- Default speed
-		end
+		if Settings.Noclip then for _, part in pairs(myChar:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
+		if Settings.SpeedHack then myHum.WalkSpeed = Settings.SpeedValue else myHum.WalkSpeed = 16 end
 	end
 
-	-- Distance Alert Logic
+	-- Spectate Logic
+	if SpectatingPlayer and SpectatingPlayer.Character and SpectatingPlayer.Character:FindFirstChild("HumanoidRootPart") then
+		local targetRoot = SpectatingPlayer.Character.HumanoidRootPart
+		cam.CFrame = CFrame.new(targetRoot.Position + Vector3.new(0, 2, 6), targetRoot.Position)
+	end
+
+	-- Distance Alert
 	local closestAlertPlayer, closestAlertDist = nil, math.huge
 	if Settings.DistanceAlert and myRoot then
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -476,56 +449,44 @@ Connect(RunService.RenderStepped, function(dt)
 			end
 		end
 	end
-	if closestAlertPlayer then
-		DistanceAlertLabel.Visible = true
-		local dVal = (Settings.DistanceUnit == "METERS") and (closestAlertDist * 0.28) or closestAlertDist
-		DistanceAlertLabel.Text = "⚠ " .. closestAlertPlayer.Name .. " • " .. string.format("%.0f", dVal) .. ((Settings.DistanceUnit == "METERS") and "m" or "st")
-	else DistanceAlertLabel.Visible = false end
+	if closestAlertPlayer then DistanceAlertLabel.Visible = true; local dVal = (Settings.DistanceUnit == "METERS") and (closestAlertDist * 0.28) or closestAlertDist; DistanceAlertLabel.Text = "⚠ " .. closestAlertPlayer.Name .. " • " .. string.format("%.0f", dVal) .. ((Settings.DistanceUnit == "METERS") and "m" or "st") else DistanceAlertLabel.Visible = false end
 
-	-- Item ESP Logic (Optimized)
+	-- Item ESP
 	if Settings.ItemESP then
 		for _, obj in pairs(workspace:GetDescendants()) do
 			if obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle")) then
-				if not ItemHighlights[obj] then
-					local highlight = Instance.new("Highlight")
-					highlight.FillColor = Accent
-					highlight.OutlineColor = Color3.new(1,1,1)
-					highlight.FillTransparency = 0.5
-					highlight.OutlineTransparency = 0
-					highlight.Parent = obj
-					ItemHighlights[obj] = highlight
-				end
+				if not ItemHighlights[obj] then local highlight = Instance.new("Highlight"); highlight.FillColor = Accent; highlight.OutlineColor = Color3.new(1,1,1); highlight.FillTransparency = 0.5; highlight.OutlineTransparency = 0; highlight.Parent = obj; ItemHighlights[obj] = highlight end
 			end
 		end
-	else
-		for obj, highlight in pairs(ItemHighlights) do
-			pcall(function() highlight:Destroy() end)
-		end
-		ItemHighlights = {}
-	end
+	else for obj, highlight in pairs(ItemHighlights) do pcall(function() highlight:Destroy() end) end; ItemHighlights = {} end
+
+	-- Clear Arrows
+	for _, a in ipairs(ActiveArrows) do a.Visible = false; table.insert(ArrowPool, a) end
+	ActiveArrows = {}
+
+	-- Target Laser Setup
+	local targetPlayerObj = nil
+	if Settings.TargetLaser and CurrentTarget ~= "ALL" then targetPlayerObj = Players:GetPlayerByUserId(CurrentTarget) end
+	if targetPlayerObj and targetPlayerObj.Character and targetPlayerObj.Character:FindFirstChild("HumanoidRootPart") and myRoot then
+		local myScreenPos = cam:WorldToViewportPoint(myRoot.Position)
+		local targetScreenPos = cam:WorldToViewportPoint(targetPlayerObj.Character.HumanoidRootPart.Position)
+		if myScreenPos.Z > 0 and targetScreenPos.Z > 0 then
+			TargetLaserLine.Visible = true
+			DrawLineFrame(TargetLaserLine, Vector2.new(myScreenPos.X, myScreenPos.Y), Vector2.new(targetScreenPos.X, targetScreenPos.Y), 3, Accent, 0.4)
+		else TargetLaserLine.Visible = false end
+	else TargetLaserLine.Visible = false end
 
 	-- ESP Loop
 	pcall(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			if player == LocalPlayer then continue end
 			local entry = PlayerEsp[player.UserId] or CreateEspObjects(player.UserId)
-			local blip = GetRadarBlip(player.UserId)
 			local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local root = char and char:FindFirstChild("HumanoidRootPart"); local head = char and char:FindFirstChild("Head")
 			local tracked = char and hum and hum.Health > 0 and root and cam
-			if not tracked then entry.holder.Visible = false; blip.Visible = false; continue end
+			if not tracked then entry.holder.Visible = false; continue end
 
 			local distStuds = myRoot and (root.Position - myRoot.Position).Magnitude or 0
-			if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; continue end
-
-			if Settings.Radar and myRoot then
-				local rel = root.Position - myRoot.Position; local look = cam.CFrame.LookVector; local yaw = math.atan2(-look.X, -look.Z)
-				local cosY = math.cos(-yaw); local sinY = math.sin(-yaw)
-				local rx = (rel.X * cosY - rel.Z * sinY) / math.max(1, Settings.RadarRange) * radarRadius
-				local rz = (rel.X * sinY + rel.Z * cosY) / math.max(1, Settings.RadarRange) * radarRadius
-				local mag = math.sqrt(rx * rx + rz * rz)
-				if mag > radarRadius then rx = rx / mag * radarRadius; rz = rz / mag * radarRadius end
-				blip.Visible = true; blip.Position = UDim2.new(0.5, rx, 0.5, rz); blip.BackgroundColor3 = Accent
-			else blip.Visible = false end
+			if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; continue end
 
 			local alpha = 1 - math.exp(-math.clamp(Settings.Smoothness, 1, 60) * dt)
 			entry.smoothPos = entry.smoothPos and entry.smoothPos:Lerp(root.Position, alpha) or root.Position
@@ -536,8 +497,7 @@ Connect(RunService.RenderStepped, function(dt)
 			if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; continue end
 
 			entry.holder.Visible = true; local color = Accent
-			local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500)
-			local boxWidth = math.clamp(boxHeight * 0.58, 10, 350)
+			local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500); local boxWidth = math.clamp(boxHeight * 0.58, 10, 350)
 			local centerX = rootScreen.X; local centerY = (topScreen.Y + botScreen.Y) * 0.5
 
 			local useCorners = Settings.CornerBoxes and not Settings.Boxes
@@ -545,32 +505,42 @@ Connect(RunService.RenderStepped, function(dt)
 			if Settings.Boxes and not useCorners then entry.box.Size = UDim2.fromOffset(boxWidth, boxHeight); entry.box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, centerY - boxHeight * 0.5); entry.boxStroke.Color = color; entry.boxStroke.Thickness = Settings.BoxThickness end
 			if useCorners then
 				local cl = Settings.CornerBoxLength; local t = Settings.BoxThickness; local x = centerX - boxWidth * 0.5; local y = centerY - boxHeight * 0.5
-				DrawCorner(entry.corners.TL_v, entry.corners.TL_h, x, y, boxWidth, boxHeight, cl, t, color, false, false)
-				DrawCorner(entry.corners.TR_v, entry.corners.TR_h, x + boxWidth, y, boxWidth, boxHeight, cl, t, color, false, true)
-				DrawCorner(entry.corners.BL_v, entry.corners.BL_h, x, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, false)
-				DrawCorner(entry.corners.BR_v, entry.corners.BR_h, x + boxWidth, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, true)
+				DrawCorner(entry.corners.TL_v, entry.corners.TL_h, x, y, boxWidth, boxHeight, cl, t, color, false, false); DrawCorner(entry.corners.TR_v, entry.corners.TR_h, x + boxWidth, y, boxWidth, boxHeight, cl, t, color, false, true)
+				DrawCorner(entry.corners.BL_v, entry.corners.BL_h, x, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, false); DrawCorner(entry.corners.BR_v, entry.corners.BR_h, x + boxWidth, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, true)
 			else for _, c in pairs(entry.corners) do c.Visible = false end end
 
 			entry.hpBack.Visible = Settings.HealthBar
 			if Settings.HealthBar then
 				local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1); local barW = Settings.HealthBarWidth
 				entry.hpBack.Size = UDim2.fromOffset(barW, boxHeight); entry.hpBack.Position = UDim2.fromOffset(centerX - boxWidth * 0.5 - barW - 4, centerY - boxHeight * 0.5)
-				entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0)
-				entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio)
+				entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio)
 			end
 
 			local lines = {}
 			if Settings.Names then table.insert(lines, player.DisplayName) end
 			if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end
 			if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end
+			if Settings.WeaponESP then -- NEW WEAPON ESP
+				local tool = char:FindFirstChildOfClass("Tool")
+				if tool then table.insert(lines, "[ " .. tool.Name .. " ]") end
+			end
 			if Settings.Distance then
 				local dVal = (Settings.DistanceUnit == "METERS") and (distStuds * 0.28) or distStuds
 				local distText = dVal >= 1000 and string.format("%dk", math.floor(dVal / 1000)) or (dVal >= 100 and string.format("%d", math.floor(dVal)) or string.format("%.1f", dVal))
 				table.insert(lines, distText .. " " .. ((Settings.DistanceUnit == "METERS") and "m" or "st"))
 			end
 			if Settings.SpeedESP then local vel = root.Velocity; table.insert(lines, string.format("%.0f st/s", math.sqrt(vel.X * vel.X + vel.Z * vel.Z))) end
+			
 			entry.infoLabel.Visible = (#lines > 0)
 			if #lines > 0 then entry.infoLabel.Text = table.concat(lines, " | "); entry.infoLabel.TextSize = Settings.DistanceTextSize; entry.infoLabel.TextColor3 = color; entry.infoLabel.Size = UDim2.fromOffset(math.max(boxWidth + 40, 120), 22); entry.infoLabel.Position = UDim2.fromOffset(centerX - entry.infoLabel.Size.X.Offset * 0.5, centerY + boxHeight * 0.5 + 3) end
+
+			-- Account Age Tag (NEW)
+			if Settings.AccountAgeESP then
+				local age = player.AccountAge
+				local ageText = age < 30 and age .. "d" or math.floor(age/365) .. "y"
+				entry.ageLabel.Visible = true; entry.ageLabel.Text = ageText; entry.ageLabel.Size = UDim2.fromOffset(40, 14)
+				entry.ageLabel.Position = UDim2.fromOffset(centerX - 20, topScreen.Y - 16)
+			else entry.ageLabel.Visible = false end
 
 			if Settings.HeadDots and head then
 				local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position)
@@ -595,11 +565,27 @@ Connect(RunService.RenderStepped, function(dt)
 					end
 				end
 			end
+
+			-- Directional Arrows (NEW)
+			if Settings.DirectionalArrows and not rootOnScreen then
+				local arrow = GetArrow()
+				local vpSize = cam.ViewportSize
+				local center = Vector2.new(vpSize.X/2, vpSize.Y/2)
+				local screenPos = Vector2.new(rootScreen.X, rootScreen.Y)
+				local dir = (screenPos - center).Unit
+				local edgePos = center + dir * (math.min(vpSize.X, vpSize.Y) * 0.45)
+				local angle = math.deg(math.atan2(dir.Y, dir.X))
+				
+				arrow.Visible = true
+				arrow.Position = UDim2.fromOffset(edgePos.X, edgePos.Y)
+				arrow.Rotation = angle
+				arrow.BackgroundColor3 = color
+				table.insert(ActiveArrows, arrow)
+			end
 		end
 	end)
 end)
 
--- Keybinds Logic
 Connect(UserInputService.InputBegan, function(input, gameProcessed)
 	if gameProcessed or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 	if ListeningFor then
