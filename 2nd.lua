@@ -64,7 +64,6 @@ local SpectateYaw, SpectatePitch, SpectateDistance = 0, 0.3, 12
 
 local Running, FPSValue, FrameCount, FPSTimer = true, 0, 0, 0
 local Connections = {}
-local ItemScanTimer = 0
 
 local DefaultWidth, DefaultHeight = 480, 360
 local CurrentWidth, CurrentHeight = DefaultWidth, DefaultHeight
@@ -242,11 +241,9 @@ local function GetArrow()
 	a.Visible = false; return a
 end
 
--- ===== WEAPON/TOOL DETECTION (Strictly Tools Only) =====
+-- ===== WEAPON/TOOL DETECTION (Optimized) =====
 local ItemHighlights = {}
-local function IsWeaponOrTool(obj)
-	return obj:IsA("Tool")
-end
+local function IsWeaponOrTool(obj) return obj:IsA("Tool") end
 local function AddItemHighlight(obj)
 	if not ItemHighlights[obj] then
 		local h = Instance.new("Highlight"); h.FillColor = Accent; h.OutlineColor = Color3.new(1,1,1); h.FillTransparency = 0.4; h.OutlineTransparency = 0; h.Parent = obj; ItemHighlights[obj] = h
@@ -258,7 +255,16 @@ end
 workspace.DescendantAdded:Connect(function(obj) if Settings.ItemESP and IsWeaponOrTool(obj) then AddItemHighlight(obj) end end)
 workspace.DescendantRemoving:Connect(function(obj) RemoveItemHighlight(obj) end)
 local function ClearAllItemHighlights() for obj in pairs(ItemHighlights) do RemoveItemHighlight(obj) end end
-local function ScanAllItems() for _, obj in ipairs(workspace:GetDescendants()) do if IsWeaponOrTool(obj) then AddItemHighlight(obj) end end end
+local function ScanAllItems() 
+	task.spawn(function()
+		local count = 0
+		for _, obj in ipairs(workspace:GetDescendants()) do 
+			if IsWeaponOrTool(obj) then AddItemHighlight(obj) end 
+			count = count + 1
+			if count % 100 == 0 then task.wait() end -- Prevents lag freeze
+		end
+	end)
+end
 
 local TargetLaserLine = Instance.new("Frame"); TargetLaserLine.AnchorPoint = Vector2.new(0.5, 0.5); TargetLaserLine.BorderSizePixel = 0; TargetLaserLine.BackgroundColor3 = Accent; TargetLaserLine.BackgroundTransparency = 0.3; TargetLaserLine.ZIndex = 5; TargetLaserLine.Parent = Overlay; Stroke(TargetLaserLine, Accent, 1)
 
@@ -330,7 +336,7 @@ end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
 CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Strict Weapons)", "ItemESP")
-CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
+CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Target Only)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
@@ -393,17 +399,18 @@ local function SetupNoFall(hum) if hum then hum.StateChanged:Connect(function(_,
 LocalPlayer.CharacterAdded:Connect(function(char) SetupNoFall(char:WaitForChild("Humanoid", 5)) end)
 if LocalPlayer.Character then SetupNoFall(LocalPlayer.Character:FindFirstChildOfClass("Humanoid")) end
 
--- ===== RENDER LOOP =====
+-- ===== RENDER LOOP (OPTIMIZED) =====
+local lastFPS = 0
+local lastPlayerCount = 0
+
 Connect(RunService.RenderStepped, function(dt)
 	if not Running then return end
 	FrameCount = FrameCount + 1; FPSTimer = FPSTimer + dt
-	if FPSTimer >= 0.5 then FPSValue = math.floor(FrameCount / FPSTimer + 0.5); FrameCount = 0; FPSTimer = 0 end
+	if FPSTimer >= 0.5 then 
+		FPSValue = math.floor(FrameCount / FPSTimer + 0.5); FrameCount = 0; FPSTimer = 0 
+	end
 
 	if Settings.Rainbow then Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1); RecomputeAccent() end
-
-	ItemScanTimer = ItemScanTimer + dt
-	if Settings.ItemESP and ItemScanTimer >= 1 then ItemScanTimer = 0; ScanAllItems() end
-	if not Settings.ItemESP and next(ItemHighlights) ~= nil then ClearAllItemHighlights() end
 
 	if Settings.FOVEnabled then cam.FieldOfView = Settings.FOVValue else cam.FieldOfView = 70 end
 
@@ -418,7 +425,11 @@ Connect(RunService.RenderStepped, function(dt)
 	end
 
 	WatermarkBg.Visible = Settings.Watermark; HudStatsBg.Visible = Settings.FPS or Settings.PlayerCounter or Settings.PingDisplay
-	local hudParts = {}; if Settings.FPS then table.insert(hudParts, "FPS: " .. tostring(FPSValue)) end; if Settings.PlayerCounter then table.insert(hudParts, "PLAYERS: " .. tostring(#Players:GetPlayers())) end; if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end; HudStatsLabel.Text = table.concat(hudParts, "  |  ")
+	-- Only update HUD text if numbers changed (Huge lag saver)
+	if FPSValue ~= lastFPS or #Players:GetPlayers() ~= lastPlayerCount then
+		local hudParts = {}; if Settings.FPS then table.insert(hudParts, "FPS: " .. tostring(FPSValue)) end; if Settings.PlayerCounter then table.insert(hudParts, "PLAYERS: " .. tostring(#Players:GetPlayers())) end; if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end; HudStatsLabel.Text = table.concat(hudParts, "  |  ")
+		lastFPS = FPSValue; lastPlayerCount = #Players:GetPlayers()
+	end
 	RadarFrame.Visible = Settings.Radar; RadarFrame.Size = UDim2.fromOffset(Settings.RadarSize, Settings.RadarSize)
 
 	local myChar = LocalPlayer.Character; local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart"); local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
@@ -452,9 +463,7 @@ Connect(RunService.RenderStepped, function(dt)
 			cam.CFrame = CFrame.new(targetPos + offset, targetPos + Vector3.new(0, 2, 0))
 		end
 	else
-		if cam.CameraType ~= Enum.CameraType.Custom then
-			cam.CameraType = Enum.CameraType.Custom
-		end
+		if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
 	end
 
 	local closestAlertPlayer, closestAlertDist = nil, math.huge
@@ -487,6 +496,32 @@ Connect(RunService.RenderStepped, function(dt)
 	local halfW = vpSize.X / 2 - 30
 	local halfH = vpSize.Y / 2 - 30
 
+	-- FIXED ARROW: Only for selected target, at bottom middle
+	if Settings.DirectionalArrows and CurrentTarget ~= "ALL" then
+		local targetP = Players:GetPlayerByUserId(CurrentTarget)
+		if targetP and targetP.Character then
+			local tRoot = targetP.Character:FindFirstChild("HumanoidRootPart")
+			if tRoot then
+				local tScreen, tOnScreen = cam:WorldToViewportPoint(tRoot.Position)
+				if not tOnScreen or tScreen.Z < 0 then
+					local arrow = GetArrow()
+					local bottomCenter = Vector2.new(vpSize.X / 2, vpSize.Y - 50)
+					
+					-- Calculate angle from center screen to target
+					local dx = tScreen.X - center.X
+					local dy = tScreen.Y - center.Y
+					local angle = math.deg(math.atan2(dy, dx))
+					
+					arrow.Visible = true
+					arrow.Position = UDim2.fromOffset(bottomCenter.X, bottomCenter.Y)
+					arrow.Rotation = angle
+					arrow._body.BackgroundColor3 = Accent; arrow._head.BackgroundColor3 = Accent
+					table.insert(ActiveArrows, arrow)
+				end
+			end
+		end
+	end
+
 	for _, player in ipairs(Players:GetPlayers()) do
 		pcall(function()
 			if player == LocalPlayer then return end
@@ -502,11 +537,16 @@ Connect(RunService.RenderStepped, function(dt)
 				if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; return end
 			end
 
+			-- Optimized Chams (No longer destroys/recreates every frame)
 			if Settings.PlayerChams then
 				local highlight = char:FindFirstChild("H3Highlight")
 				if not highlight then highlight = Instance.new("Highlight"); highlight.Name = "H3Highlight"; highlight.Parent = char end
-				highlight.FillColor = (Settings.TargetHighlight and player.UserId == CurrentTarget) and HighlightColor or Accent; highlight.OutlineColor = Color3.new(1,1,1); highlight.FillTransparency = 0.6; highlight.OutlineTransparency = 0
-			else local highlight = char:FindFirstChild("H3Highlight"); if highlight then highlight:Destroy() end end
+				local targetColor = (Settings.TargetHighlight and player.UserId == CurrentTarget) and HighlightColor or Accent
+				if highlight.FillColor ~= targetColor then highlight.FillColor = targetColor end
+				highlight.OutlineColor = Color3.new(1,1,1); highlight.FillTransparency = 0.6; highlight.OutlineTransparency = 0
+			else 
+				local highlight = char:FindFirstChild("H3Highlight"); if highlight then highlight:Destroy() end 
+			end
 
 			local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
 			local color = isTarget and HighlightColor or Accent
@@ -527,19 +567,6 @@ Connect(RunService.RenderStepped, function(dt)
 			local botWorld = entry.smoothPos - Vector3.new(0, 3, 0)
 			local rootScreen, rootOnScreen = cam:WorldToViewportPoint(entry.smoothPos)
 			local topScreen = cam:WorldToViewportPoint(topWorld); local botScreen = cam:WorldToViewportPoint(botWorld)
-
-			if Settings.DirectionalArrows and not rootOnScreen then
-				local cs = cam.CFrame:VectorToObjectSpace(root.Position - cam.CFrame.Position)
-				local angle = math.deg(math.atan2(cs.X, -cs.Z))
-				local rad = math.rad(angle)
-				local n = Vector2.new(math.sin(rad), -math.cos(rad))
-				local scale = math.min(halfW / math.max(0.001, math.abs(n.X)), halfH / math.max(0.001, math.abs(n.Y)))
-				local edgePos = center + n * scale
-				local arrow = GetArrow()
-				arrow.Visible = true; arrow.Position = UDim2.fromOffset(edgePos.X, edgePos.Y); arrow.Rotation = angle
-				arrow._body.BackgroundColor3 = color; arrow._head.BackgroundColor3 = color
-				table.insert(ActiveArrows, arrow)
-			end
 
 			if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; return end
 			entry.holder.Visible = true
