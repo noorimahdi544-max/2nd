@@ -4,8 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local Stats = game:GetService("Stats")
 
--- SAFE INITIALIZATION: Wait for LocalPlayer and Camera to prevent startup crashes
-local LocalPlayer = Players.LocalPlayer or Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
 local cam = workspace.CurrentCamera or workspace:WaitForChild("Camera", 10)
 
@@ -25,10 +24,7 @@ local Defaults = {
 	CornerBoxes = false, CornerBoxLength = 14, AutoTargetNearest = false,
 	AutoTargetRange = 500, DistanceAlert = false, DistanceAlertRange = 30,
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
-	-- BACKGROUND SETTINGS
-	BgType = "SOLID",
-	BgAssetId = "",
-	BgTransparency = 0,
+	BgType = "SOLID", BgAssetId = "", BgTransparency = 0,
 }
 
 local Settings = {}
@@ -185,18 +181,12 @@ end
 local Refreshers = {}
 local function AddRefresher(callback) table.insert(Refreshers, callback) end
 
--- ==========================================
--- IMPROVED BACKGROUND SYSTEM
--- ==========================================
 local BgImage, BgVideo
 local function UpdateBackground()
-	local asset = ResolveBgAsset(Settings.BgAssetId)
-	
 	if not BgImage or not BgVideo then return end
-
+	local asset = ResolveBgAsset(Settings.BgAssetId)
 	BgImage.Visible = (Settings.BgType == "IMAGE" or Settings.BgType == "SOLID")
 	BgVideo.Visible = (Settings.BgType == "VIDEO")
-
 	if Settings.BgType == "IMAGE" then
 		BgImage.Image = asset
 		BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
@@ -204,10 +194,7 @@ local function UpdateBackground()
 	elseif Settings.BgType == "VIDEO" then
 		BgVideo.Video = asset
 		BgVideo.BackgroundTransparency = Settings.BgTransparency
-		pcall(function() 
-			BgVideo.Playing = (asset ~= "") 
-			BgVideo.Looped = true
-		end)
+		pcall(function() BgVideo.Playing = (asset ~= ""); BgVideo.Looped = true end)
 	else
 		BgImage.Image = ""
 		BgImage.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
@@ -223,7 +210,6 @@ local function RefreshAll()
 	elseif Themes[Settings.Theme] then
 		Accent = Themes[Settings.Theme]
 	end
-
 	for _, item in ipairs(AccentBound) do
 		if item.Object and item.Object.Parent then item.Object[item.Property] = Accent end
 	end
@@ -335,7 +321,6 @@ local function CycleButton(parent, label, key, options)
 	return b
 end
 
--- HUD Elements
 local WatermarkBg = Instance.new("Frame")
 WatermarkBg.BackgroundColor3, WatermarkBg.BackgroundTransparency, WatermarkBg.BorderSizePixel, WatermarkBg.AnchorPoint, WatermarkBg.Position, WatermarkBg.Size, WatermarkBg.Visible, WatermarkBg.Parent = Color3.fromRGB(12, 12, 16), 0.2, 0, Vector2.new(1, 0), UDim2.new(1, -16, 0, 16), UDim2.fromOffset(240, 26), Settings.Watermark, Overlay
 Corner(WatermarkBg, 6)
@@ -418,7 +403,6 @@ AddRefresher(function()
 	UpdateCrosshair()
 end)
 
--- Radar
 local Radar = Instance.new("Frame")
 Radar.Name, Radar.AnchorPoint, Radar.Position, Radar.Size, Radar.BackgroundColor3, Radar.BackgroundTransparency, Radar.BorderSizePixel, Radar.Visible, Radar.Parent = "Radar", Vector2.new(1, 0), UDim2.new(1, -16, 0, 80), UDim2.fromOffset(Settings.RadarSize, Settings.RadarSize), Color3.fromRGB(10, 10, 14), 0.1, 0, Settings.Radar, Overlay
 
@@ -444,7 +428,6 @@ local function GetRadarBlip(userId)
 	return dot
 end
 
--- ESP Container
 local EspContainer = Instance.new("Frame")
 EspContainer.Name, EspContainer.Size, EspContainer.BackgroundTransparency, EspContainer.Parent = "EspContainer", UDim2.fromScale(1, 1), 1, Overlay
 
@@ -509,20 +492,32 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	vFrame.Visible, hFrame.Visible = true, true
 end
 
--- ==========================================
--- MAIN WINDOW WITH BACKGROUND SUPPORT
--- ==========================================
 local Window = Instance.new("Frame")
-Window.Name, Window.Size, Window.Position, Window.BackgroundColor3, Window.BackgroundTransparency, Window.BorderSizePixel, Window.Active, Window.ClipsDescendants, Window.Parent = "MainWindow", UDim2.fromOffset(CurrentWidth, CurrentHeight), PanelPosition, Color3.fromRGB(15, 15, 20), Settings.PanelTransparency, 0, true, true, Gui
+Window.Name = "MainWindow"
+Window.Size = UDim2.fromOffset(CurrentWidth, CurrentHeight)
+Window.Position = PanelPosition
+Window.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+Window.BackgroundTransparency = Settings.PanelTransparency
+Window.BorderSizePixel = 0
+Window.Active = true
+Window.ClipsDescendants = true
+Window.Parent = Gui
 Corner(Window, 12)
 local WindowStroke = Bind(Stroke(Window, Accent, 1.2), "Color")
 
--- Background Instances (ZIndex 0 to stay behind everything)
+-- FIXED: background instances created with plain assignments (no typo)
 BgImage = Instance.new("ImageLabel")
-BgImage.Size, BgImage.BackgroundTransparency, BgImage.ZIndex, BgImage.ScaleType, BgImage.Parent = UDim2.new(1, 0, 1, 0), 1, 0, Enum.ScaleType.Crop, Window
+BgImage.Size = UDim2.new(1, 0, 1, 0)
+BgImage.BackgroundTransparency = 1
+BgImage.ZIndex = 0
+BgImage.ScaleType = Enum.ScaleType.Crop
+BgImage.Parent = Window
 
 BgVideo = Instance.new("VideoFrame")
-BgVideo.Size, BVideo.BackgroundTransparency, BgVideo.ZIndex, BgVideo.Parent = UDim2.new(1, 0, 1, 0), 1, 0, Window
+BgVideo.Size = UDim2.new(1, 0, 1, 0)
+BgVideo.BackgroundTransparency = 1
+BgVideo.ZIndex = 0
+BgVideo.Parent = Window
 
 local Topbar = Instance.new("Frame")
 Topbar.Name, Topbar.Size, Topbar.BackgroundColor3, Topbar.BorderSizePixel, Topbar.Active, Topbar.ZIndex, Topbar.Parent = "DragBar", UDim2.new(1, 0, 0, 48), Color3.fromRGB(22, 22, 29), 0, true, 2, Window
@@ -548,7 +543,6 @@ Bind(MinimizeButton, "TextColor3")
 local CloseButton = Button(Topbar, "X", 30)
 CloseButton.Size, CloseButton.Position, CloseButton.TextColor3, CloseButton.TextSize, CloseButton.ZIndex = UDim2.fromOffset(30, 30), UDim2.new(1, -36, 0, 9), Color3.fromRGB(255, 100, 110), 19, 15
 
--- Dragging Logic
 do
 	local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
 	Connect(Topbar.InputBegan, function(input)
@@ -857,11 +851,8 @@ CycleButton(SettingsPage, "LAYOUT MODE", "LayoutMode", OptionLists.LayoutMode)
 NumberInput(SettingsPage, "GUI Scale (0.5 - 1.5)", "GUIScale", 0.5, 1.5, ApplyMobileScale)
 NumberInput(SettingsPage, "Panel Transparency (0 - 0.8)", "PanelTransparency", 0, 0.8, function(val) Window.BackgroundTransparency = val end)
 
--- ==========================================
--- UPGRADED BACKGROUND CUSTOMIZATION UI
--- ==========================================
 Section(SettingsPage, "BACKGROUND CUSTOMIZATION")
-Note(SettingsPage, "Set a custom image or video. Use Roblox Asset IDs or direct URLs.", 40)
+Note(SettingsPage, "Set a custom image or video. Use a Roblox Asset ID or full rbxassetid:// URL.", 40)
 CycleButton(SettingsPage, "BACKGROUND TYPE", "BgType", { "SOLID", "IMAGE", "VIDEO" })
 
 local BgAssetBox = Input(SettingsPage, "Asset ID or Image/Video URL", Settings.BgAssetId)
@@ -874,7 +865,6 @@ AddRefresher(function() BgAssetBox.Text = tostring(Settings.BgAssetId) end)
 
 NumberInput(SettingsPage, "Background Transparency (0 - 0.9)", "BgTransparency", 0, 0.9, function() RefreshAll() end)
 
--- ONE-CLICK TEST BUTTONS FOR INSTANT VERIFICATION
 local TestRow = Instance.new("Frame")
 TestRow.Size, TestRow.BackgroundTransparency, TestRow.Parent = UDim2.new(1, 0, 0, 36), 1, SettingsPage
 local TestLayout = Instance.new("UIListLayout")
@@ -883,7 +873,7 @@ TestLayout.FillDirection, TestLayout.Padding, TestLayout.SortOrder, TestLayout.P
 local TestImgBtn = Button(TestRow, "Test Image", 32)
 TestImgBtn.Activated:Connect(function()
 	Settings.BgType = "IMAGE"
-	Settings.BgAssetId = "14299050467" -- Known working abstract dark background
+	Settings.BgAssetId = "14299050467"
 	BgAssetBox.Text = Settings.BgAssetId
 	RefreshAll()
 	SetStatus("Test Image Applied")
@@ -892,12 +882,11 @@ end)
 local TestVidBtn = Button(TestRow, "Test Video", 32)
 TestVidBtn.Activated:Connect(function()
 	Settings.BgType = "VIDEO"
-	Settings.BgAssetId = "5608327482" -- Known working Roblox video asset
+	Settings.BgAssetId = "5608327482"
 	BgAssetBox.Text = Settings.BgAssetId
 	RefreshAll()
 	SetStatus("Test Video Applied")
 end)
--- ==========================================
 
 local HexBox = Input(SettingsPage, "Custom hex color (e.g. #FF2332)", Settings.CustomColor)
 HexBox.FocusLost:Connect(function()
@@ -978,7 +967,7 @@ end)
 SwitchPage("DASHBOARD")
 RefreshPlayers()
 RefreshAll()
-Log("H3AD SH0T loaded successfully with robust error handling")
+Log("H3AD SH0T loaded successfully")
 
 task.spawn(function()
 	while Running do
@@ -1032,9 +1021,6 @@ local function GetPing()
 	return ok and ping or 0
 end
 
--- ==========================================
--- ROBUST RENDER LOOP
--- ==========================================
 Connect(RunService.RenderStepped, function(dt)
 	if not Running then return end
 
@@ -1104,7 +1090,6 @@ Connect(RunService.RenderStepped, function(dt)
 	local previewMode = Settings.ESPPreview
 	local originalTarget = CurrentTarget
 
-	-- WRAPPED IN PCALL TO PREVENT ONE BAD PLAYER FROM BREAKING THE ENTIRE ESP
 	pcall(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			if player == LocalPlayer then continue end
@@ -1170,9 +1155,7 @@ Connect(RunService.RenderStepped, function(dt)
 				DrawCorner(entry.corners.BL_v, entry.corners.BL_h, x, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, false)
 				DrawCorner(entry.corners.BR_v, entry.corners.BR_h, x + boxWidth, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, true)
 			else
-				for i = 1, 4 do entry.corners["TL_v" .. (i==1 and "" or (i==2 and "R" or (i==3 and "B" or "BR"))) .. (i<=2 and "_v" or "_h")].Visible = false end
-				-- Simplified corner hiding
-				for _, v in pairs(entry.corners) do if typeof(v) == "Instance" then v.Visible = false end end
+				for _, c in pairs(entry.corners) do c.Visible = false end
 			end
 
 			entry.hpBack.Visible = Settings.HealthBar
