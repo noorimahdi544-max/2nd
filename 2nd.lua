@@ -28,7 +28,7 @@ local Defaults = {
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
 	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
 	DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
-	NoFallDamage = false, PlayerChams = false,
+	NoFallDamage = false, PlayerChams = false, ShowToasts = true,
 }
 local Settings = {}
 for k, v in pairs(Defaults) do Settings[k] = v end
@@ -117,6 +117,35 @@ local function Label(parent, text, size, color, font)
 	local l = Instance.new("TextLabel"); l.BackgroundTransparency = 1; l.Text = text; l.TextSize = size or 11
 	l.TextColor3 = color or Color3.new(1, 1, 1); l.Font = font or Enum.Font.GothamMedium; l.Parent = parent; return l
 end
+
+-- ===== TOAST NOTIFICATION SYSTEM =====
+local ToastFrame = Instance.new("Frame")
+ToastFrame.Size = UDim2.fromOffset(300, 40)
+ToastFrame.Position = UDim2.new(0.5, 0, 0, 40)
+ToastFrame.AnchorPoint = Vector2.new(0.5, 0)
+ToastFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+ToastFrame.BackgroundTransparency = 1
+ToastFrame.BorderSizePixel = 0
+ToastFrame.Visible = false
+ToastFrame.ZIndex = 100
+ToastFrame.Parent = Overlay
+Corner(ToastFrame, 8)
+Stroke(ToastFrame, Accent, 1)
+
+local ToastLabel = Label(ToastFrame, "", 13, Color3.new(1,1,1), Enum.Font.GothamBold)
+ToastLabel.Size = UDim2.new(1, -20, 1, 0)
+ToastLabel.Position = UDim2.fromOffset(10, 0)
+ToastLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+local ToastEndTime = 0
+local function ShowToast(msg)
+	if not Settings.ShowToasts then return end
+	ToastLabel.Text = msg
+	ToastFrame.Visible = true
+	ToastEndTime = os.clock() + 2.5
+	TweenService:Create(ToastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = UDim2.new(0.5, 0, 0, 70), BackgroundTransparency = 0.1}):Play()
+end
+
 local function CreateToggle(parent, labelText, key)
 	local container = Instance.new("Frame"); container.Size = UDim2.new(1, 0, 0, 42); container.BackgroundColor3 = Color3.fromRGB(22, 22, 28); container.BorderSizePixel = 0; container.Parent = parent
 	Corner(container, 8); Stroke(container, Color3.fromRGB(35, 35, 45), 1)
@@ -130,9 +159,15 @@ local function CreateToggle(parent, labelText, key)
 		TweenService:Create(switchBg, TweenInfoToggle, {BackgroundColor3 = isOn and ToggleOnColor or Color3.fromRGB(45, 45, 55)}):Play()
 		TweenService:Create(switchKnob, TweenInfoToggle, {Position = isOn and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3), BackgroundColor3 = isOn and Color3.new(1, 1, 1) or Color3.fromRGB(120, 120, 130)}):Play()
 	end
-	btn.MouseButton1Click:Connect(function() Settings[key] = not Settings[key]; updateVisuals(); PlayClick() end)
+	btn.MouseButton1Click:Connect(function() 
+		Settings[key] = not Settings[key]
+		updateVisuals()
+		ShowToast(labelText .. ": " .. (Settings[key] and "ON" or "OFF"))
+		PlayClick() 
+	end)
 	updateVisuals(); return container
 end
+
 local function CreateButton(parent, text)
 	local btn = Instance.new("TextButton"); btn.Size = UDim2.new(1, 0, 0, 38); btn.BackgroundColor3 = Color3.fromRGB(28, 28, 35); btn.Text = text; btn.TextColor3 = Color3.fromRGB(230, 230, 240); btn.Font = Enum.Font.GothamMedium; btn.TextSize = 12; btn.AutoButtonColor = false; btn.BorderSizePixel = 0; btn.Parent = parent
 	Corner(btn, 8); Stroke(btn, Color3.fromRGB(40, 40, 50), 1)
@@ -234,7 +269,7 @@ local TargetArrow = Instance.new("Frame"); TargetArrow.BackgroundTransparency = 
 local taBody = Instance.new("Frame"); taBody.Size = UDim2.fromOffset(24, 8); taBody.Position = UDim2.new(0, 2, 0.5, -4); taBody.BackgroundColor3 = Accent; taBody.BorderSizePixel = 0; taBody.Parent = TargetArrow; Corner(taBody, 3)
 local taHead = Instance.new("Frame"); taHead.Size = UDim2.fromOffset(12, 12); taHead.Position = UDim2.new(0, 24, 0.5, -6); taHead.Rotation = 45; taHead.BackgroundColor3 = Accent; taHead.BorderSizePixel = 0; taHead.Parent = TargetArrow; Corner(taHead, 2)
 
--- ===== WEAPON/TOOL DETECTION (Tools only, event-driven, no per-frame scan) =====
+-- ===== WEAPON/TOOL DETECTION =====
 local ItemHighlights = {}
 local function IsWeaponOrTool(obj) return obj:IsA("Tool") end
 local function AddItemHighlight(obj)
@@ -330,7 +365,7 @@ end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
 CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Strict Weapons)", "ItemESP")
-CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Target Only)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
+CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Nearest)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held/Backpack)", "WeaponESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
@@ -338,7 +373,7 @@ CreateSection(HealthPage, "HEALTH"); CreateToggle(HealthPage, "Health Bar", "Hea
 CreateSection(DistancePage, "DISTANCE"); CreateToggle(DistancePage, "Show Distance", "Distance"); CreateToggle(DistancePage, "Speed ESP", "SpeedESP"); CreateNumberInput(DistancePage, "Text Size", "DistanceTextSize", 8, 18)
 CreateSection(FiltersPage, "FILTERS"); CreateToggle(FiltersPage, "Hide Teammates", "HideTeammates"); CreateToggle(FiltersPage, "Distance Alert", "DistanceAlert"); CreateNumberInput(FiltersPage, "Max Distance", "MaxDistance", 0, 10000); CreateNumberInput(FiltersPage, "Alert Range", "DistanceAlertRange", 5, 200)
 CreateSection(RadarPage, "RADAR SETTINGS"); CreateToggle(RadarPage, "Enable Radar", "Radar"); CreateNumberInput(RadarPage, "Radar Size", "RadarSize", 80, 300); CreateNumberInput(RadarPage, "Radar Range", "RadarRange", 30, 1000)
-CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Watermark"); CreateToggle(HudPage, "FPS Counter", "FPS"); CreateToggle(HudPage, "Player Counter", "PlayerCounter"); CreateToggle(HudPage, "Ping Display", "PingDisplay"); CreateToggle(HudPage, "Crosshair", "Crosshair")
+CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Watermark"); CreateToggle(HudPage, "FPS Counter", "FPS"); CreateToggle(HudPage, "Player Counter", "PlayerCounter"); CreateToggle(HudPage, "Ping Display", "PingDisplay"); CreateToggle(HudPage, "Crosshair", "Crosshair"); CreateToggle(HudPage, "Show Notifications", "ShowToasts")
 
 CreateSection(MiscPage, "SESSION & MOVEMENT")
 CreateToggle(MiscPage, "Change Camera FOV", "FOVEnabled"); CreateNumberInput(MiscPage, "FOV Value (Zoom)", "FOVValue", 40, 120)
@@ -405,6 +440,13 @@ Connect(RunService.RenderStepped, function(dt)
 	local wantFOV = Settings.FOVEnabled and Settings.FOVValue or 70
 	if wantFOV ~= lastFOV then cam.FieldOfView = wantFOV; lastFOV = wantFOV end
 
+	-- Toast Dismiss Logic
+	if ToastFrame.Visible and os.clock() > ToastEndTime then
+		TweenService:Create(ToastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Position = UDim2.new(0.5, 0, 0, 40), BackgroundTransparency = 1}):Play()
+		task.delay(0.2, function() ToastFrame.Visible = false end)
+		ToastEndTime = 0
+	end
+
 	CrosshairFrame.Visible = Settings.Crosshair
 	local col = Settings.CrosshairColor == "ACCENT" and Accent or (Settings.CrosshairColor == "WHITE" and Color3.new(1,1,1) or (Settings.CrosshairColor == "GREEN" and Color3.fromRGB(75,230,125) or (Settings.CrosshairColor == "RED" and Color3.fromRGB(255,65,80) or Color3.fromRGB(70,220,255))))
 	local isCross = (Settings.CrosshairStyle == "CROSS"); ChTop.Visible = isCross; ChBottom.Visible = isCross; ChLeft.Visible = isCross; ChRight.Visible = isCross
@@ -428,7 +470,6 @@ Connect(RunService.RenderStepped, function(dt)
 		myHum.WalkSpeed = Settings.SpeedHack and Settings.SpeedValue or 16
 	end
 
-	-- Auto-Target Nearest: just lock the nearest as the target (no hiding)
 	if Settings.AutoTargetNearest and myRoot then
 		local closestDist, closestPlayer = Settings.AutoTargetRange, nil
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -440,7 +481,6 @@ Connect(RunService.RenderStepped, function(dt)
 		if closestPlayer then CurrentTarget = closestPlayer.UserId end
 	end
 
-	-- SMOOTH ORBIT SPECTATE (faster swipe)
 	if SpectatingPlayer then
 		local targetChar = SpectatingPlayer.Character
 		local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
@@ -485,22 +525,34 @@ Connect(RunService.RenderStepped, function(dt)
 	local camFwd = cam.CFrame.LookVector
 	local camRight = cam.CFrame.RightVector
 
-	-- Directional arrow: bottom-center, target only, correct bearing even when behind camera
+	-- Directional arrow: ALWAYS targets the NEAREST player, ignoring manual selection
 	TargetArrow.Visible = false
-	if Settings.DirectionalArrows and CurrentTarget ~= "ALL" then
-		local targetP = Players:GetPlayerByUserId(CurrentTarget)
-		local tRoot = targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart")
-		if tRoot then
-			local _, onScreen = cam:WorldToViewportPoint(tRoot.Position)
-			if not onScreen then
-				local toTarget = tRoot.Position - camPos
-				local dotF = toTarget:Dot(camFwd)
-				local dotR = toTarget:Dot(camRight)
-				local bearing = math.deg(math.atan2(dotR, dotF)) -- 0 ahead, 90 right, 180/-180 behind, -90 left
-				TargetArrow.Visible = true
-				TargetArrow.Position = UDim2.fromOffset(vpSize.X / 2, vpSize.Y - 50)
-				TargetArrow.Rotation = bearing - 90
-				taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent
+	if Settings.DirectionalArrows and myRoot then
+		local nearestPlayer, nearestDist = nil, math.huge
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= LocalPlayer then
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if root then
+					local dist = (root.Position - myRoot.Position).Magnitude
+					if dist < nearestDist then nearestDist = dist; nearestPlayer = player end
+				end
+			end
+		end
+
+		if nearestPlayer then
+			local tRoot = nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
+			if tRoot then
+				local _, onScreen = cam:WorldToViewportPoint(tRoot.Position)
+				if not onScreen then
+					local toTarget = tRoot.Position - camPos
+					local dotF = toTarget:Dot(camFwd)
+					local dotR = toTarget:Dot(camRight)
+					local bearing = math.deg(math.atan2(dotR, dotF))
+					TargetArrow.Visible = true
+					TargetArrow.Position = UDim2.fromOffset(vpSize.X / 2, vpSize.Y - 50)
+					TargetArrow.Rotation = bearing - 90
+					taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent
+				end
 			end
 		end
 	end
@@ -523,7 +575,6 @@ Connect(RunService.RenderStepped, function(dt)
 				local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
 				local color = isTarget and HighlightColor or Accent
 
-				-- Chams: cached, only rewrite on change (no per-frame churn)
 				if Settings.PlayerChams then
 					if not entry.cham or not entry.cham.Parent then
 						entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char
@@ -572,7 +623,6 @@ Connect(RunService.RenderStepped, function(dt)
 					entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio)
 				end
 
-				-- Weapon name (throttled to 4x/sec to avoid per-frame Backpack search)
 				local weaponName = entry.weaponName
 				if Settings.WeaponESP then
 					entry.weaponTime = entry.weaponTime + dt
