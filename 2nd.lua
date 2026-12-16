@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
+local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
@@ -24,18 +25,19 @@ local Defaults = {
 	Watermark = true, LayoutMode = "AUTO", Crosshair = false,
 	CrosshairStyle = "CROSS", CrosshairColor = "ACCENT", CrosshairSize = 8,
 	CrosshairGap = 4, CrosshairThickness = 2, FOVEnabled = false, FOVValue = 90, 
-	FOVSize = 200, FOVTransparency = 0.5, -- NEW FOV SETTINGS
+	FOVSize = 200, FOVTransparency = 0.5,
 	AntiAFK = false, SpeedESP = false, HeadDots = false, HeadDotSize = 5,
 	CornerBoxes = false, CornerBoxLength = 14, AutoTargetNearest = false,
 	AutoTargetRange = 500, DistanceAlert = false, DistanceAlertRange = 30,
 	TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
+	-- NEW FEATURES
+	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
 }
 
 local Settings = {}
 for k, v in pairs(Defaults) do Settings[k] = v end
 
 local PlayerTags = {}
-local Limits = {}
 local OptionLists = {
 	CrosshairStyle = { "CROSS", "DOT", "CIRCLE" },
 	CrosshairColor = { "ACCENT", "WHITE", "GREEN", "RED", "CYAN" },
@@ -216,7 +218,7 @@ CurrentPage = "DASHBOARD"
 for n, b in pairs(NavButtons) do local isCurrent = (n == "DASHBOARD"); b.Indicator.Visible = isCurrent; b.Button.BackgroundColor3 = isCurrent and Color3.fromRGB(30, 30, 40) or Color3.fromRGB(20, 20, 28); b.Button.TextColor3 = isCurrent and Color3.new(1,1,1) or Color3.fromRGB(160, 160, 175); Pages[n].Visible = isCurrent end
 
 -- ==========================================
--- OVERLAY ELEMENTS (Watermark, HUD, FOV, Crosshair, Alert)
+-- OVERLAY ELEMENTS
 -- ==========================================
 local WatermarkBg = Instance.new("Frame"); WatermarkBg.BackgroundColor3 = Color3.fromRGB(12, 12, 16); WatermarkBg.BackgroundTransparency = 0.2; WatermarkBg.BorderSizePixel = 0; WatermarkBg.AnchorPoint = Vector2.new(1, 0); WatermarkBg.Position = UDim2.new(1, -16, 0, 16); WatermarkBg.Size = UDim2.fromOffset(240, 26); WatermarkBg.Visible = Settings.Watermark; WatermarkBg.Parent = Overlay; Corner(WatermarkBg, 6); Bind(Stroke(WatermarkBg, Accent, 1), "Color")
 local WatermarkLabel = Label(WatermarkBg, "Made by @itsrealsomthing", 11, Color3.fromRGB(240, 240, 245), Enum.Font.GothamBold); WatermarkLabel.Size = UDim2.new(1, -12, 1, 0); WatermarkLabel.Position = UDim2.fromOffset(6, 0); WatermarkLabel.TextXAlignment = Enum.TextXAlignment.Left; Bind(WatermarkLabel, "TextColor3")
@@ -262,19 +264,27 @@ CreateSection(DashboardPage, "QUICK TOGGLES"); CreateToggle(DashboardPage, "Trac
 CreateSection(PlayersPage, "PLAYER LIST")
 local PlayerSearch = Instance.new("TextBox"); PlayerSearch.Size = UDim2.new(1, 0, 0, 36); PlayerSearch.BackgroundColor3 = Color3.fromRGB(22, 22, 30); PlayerSearch.PlaceholderText = "Search players..."; PlayerSearch.PlaceholderColor3 = Color3.fromRGB(100, 100, 120); PlayerSearch.Text = ""; PlayerSearch.TextColor3 = Color3.new(1,1,1); PlayerSearch.Font = Enum.Font.GothamMedium; PlayerSearch.TextSize = 12; PlayerSearch.BorderSizePixel = 0; PlayerSearch.Parent = PlayersPage; Corner(PlayerSearch, 8)
 local PlayerListScroll = Instance.new("ScrollingFrame"); PlayerListScroll.Size = UDim2.new(1, 0, 0, 200); PlayerListScroll.BackgroundTransparency = 1; PlayerListScroll.BorderSizePixel = 0; PlayerListScroll.ScrollBarThickness = 4; PlayerListScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayerListScroll.Parent = PlayersPage; PlayerListScroll.ScrollBarImageColor3 = Accent; AddListLayout(PlayerListScroll)
+
 local function RefreshPlayers()
-	for _, child in ipairs(PlayerListScroll:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
+	for _, child in ipairs(PlayerListScroll:GetChildren()) do if child:IsA("Frame") or child:IsA("TextButton") then child:Destroy() end end
 	local search = string.lower(PlayerSearch.Text)
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player ~= LocalPlayer and (search == "" or string.find(string.lower(player.DisplayName), search, 1, true)) then
-			local b = CreateButton(PlayerListScroll, "  " .. player.DisplayName); b.TextXAlignment = Enum.TextXAlignment.Left
-			b.MouseButton1Click:Connect(function() CurrentTarget = player.UserId; PlayClick() end)
+			local row = Instance.new("Frame"); row.Size = UDim2.new(1, 0, 0, 40); row.BackgroundColor3 = Color3.fromRGB(25, 25, 32); row.BorderSizePixel = 0; row.Parent = PlayerListScroll; Corner(row, 6)
+			local nameBtn = Instance.new("TextButton"); nameBtn.Size = UDim2.new(1, -80, 1, 0); nameBtn.BackgroundColor3 = Color3.fromRGB(0,0,0,0); nameBtn.Text = "  " .. player.DisplayName; nameBtn.TextColor3 = Color3.new(1,1,1); nameBtn.Font = Enum.Font.GothamMedium; nameBtn.TextSize = 12; nameBtn.TextXAlignment = Enum.TextXAlignment.Left; nameBtn.Parent = row
+			local tpBtn = Instance.new("TextButton"); tpBtn.Size = UDim2.fromOffset(70, 28); tpBtn.Position = UDim2.new(1, -75, 0.5, -14); tpBtn.BackgroundColor3 = Accent; tpBtn.Text = "TELEPORT"; tpBtn.TextColor3 = Color3.new(1,1,1); tpBtn.Font = Enum.Font.GothamBold; tpBtn.TextSize = 10; tpBtn.Parent = row; Corner(tpBtn, 6)
+			tpBtn.MouseButton1Click:Connect(function()
+				if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+					LocalPlayer.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0)
+					PlayClick()
+				end
+			end)
 		end
 	end
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
-CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Animated Tracers", "Animated")
+CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Animated Tracers", "Animated"); CreateToggle(VisualsPage, "Item ESP (Tools)", "ItemESP")
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
@@ -289,12 +299,29 @@ CreateSection(RadarPage, "RADAR SETTINGS"); CreateToggle(RadarPage, "Enable Rada
 
 CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Watermark"); CreateToggle(HudPage, "FPS Counter", "FPS"); CreateToggle(HudPage, "Player Counter", "PlayerCounter"); CreateToggle(HudPage, "Ping Display", "PingDisplay"); CreateToggle(HudPage, "Crosshair", "Crosshair")
 
-CreateSection(MiscPage, "SESSION & FOV")
+CreateSection(MiscPage, "SESSION & MOVEMENT")
 CreateToggle(MiscPage, "Custom FOV", "FOVEnabled")
-CreateNumberInput(MiscPage, "FOV Value", "FOVValue", 40, 120)
-CreateNumberInput(MiscPage, "FOV Circle Size", "FOVSize", 50, 1000) -- NEW
-CreateNumberInput(MiscPage, "FOV Transparency", "FOVTransparency", 0, 1) -- NEW
+CreateNumberInput(MiscPage, "FOV Circle Size", "FOVSize", 50, 1000)
+CreateNumberInput(MiscPage, "FOV Transparency", "FOVTransparency", 0, 1)
+CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip")
+CreateToggle(MiscPage, "Speed Hack", "SpeedHack")
+CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200)
 CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
+local ServerHopBtn = CreateButton(MiscPage, "Server Hop (Rejoin)")
+ServerHopBtn.MouseButton1Click:Connect(function()
+	pcall(function()
+		local servers = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortToken=&cursor=&limit=100&excludeFullGames=true"))
+		if servers.data and #servers.data > 0 then
+			for i, v in pairs(servers.data) do
+				if v.id ~= game.JobId then
+					TeleportService:TeleportToPlaceInstance(game.PlaceId, v.id)
+					break
+				end
+			end
+		end
+	end)
+	PlayClick()
+end)
 
 CreateSection(AdvancedPage, "COMBAT"); CreateToggle(AdvancedPage, "Auto-Target Nearest", "AutoTargetNearest"); CreateToggle(AdvancedPage, "Target Highlight", "TargetHighlight"); CreateToggle(AdvancedPage, "ESP Preview", "ESPPreview"); CreateNumberInput(AdvancedPage, "Auto-Target Range", "AutoTargetRange", 20, 2000)
 
@@ -373,6 +400,9 @@ local function DrawCorner(vFrame, hFrame, x, y, w, h, cornerLen, thickness, colo
 	vFrame.Visible = true; hFrame.Visible = true
 end
 
+-- Item ESP Storage
+local ItemHighlights = {}
+
 Connect(RunService.RenderStepped, function(dt)
 	if not Running then return end
 	FrameCount = FrameCount + 1; FPSTimer = FPSTimer + dt
@@ -406,7 +436,7 @@ Connect(RunService.RenderStepped, function(dt)
 	local hudParts = {}
 	if Settings.FPS then table.insert(hudParts, "FPS: " .. tostring(FPSValue)) end
 	if Settings.PlayerCounter then table.insert(hudParts, "PLAYERS: " .. tostring(#Players:GetPlayers())) end
-	if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end -- Simplified ping for stability
+	if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end
 	HudStatsLabel.Text = table.concat(hudParts, "  |  ")
 
 	-- Update Radar
@@ -414,7 +444,22 @@ Connect(RunService.RenderStepped, function(dt)
 	if Settings.Radar then RadarSweep.Rotation = (os.clock() * 60) % 360 end
 
 	local myChar = LocalPlayer.Character; local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
 	local radarRadius = Settings.RadarSize * 0.5 - 8
+
+	-- Noclip & Speed Logic
+	if myRoot and myHum then
+		if Settings.Noclip then
+			for _, part in pairs(myChar:GetDescendants()) do
+				if part:IsA("BasePart") then part.CanCollide = false end
+			end
+		end
+		if Settings.SpeedHack then
+			myHum.WalkSpeed = Settings.SpeedValue
+		else
+			myHum.WalkSpeed = 16 -- Default speed
+		end
+	end
 
 	-- Distance Alert Logic
 	local closestAlertPlayer, closestAlertDist = nil, math.huge
@@ -436,6 +481,28 @@ Connect(RunService.RenderStepped, function(dt)
 		local dVal = (Settings.DistanceUnit == "METERS") and (closestAlertDist * 0.28) or closestAlertDist
 		DistanceAlertLabel.Text = "⚠ " .. closestAlertPlayer.Name .. " • " .. string.format("%.0f", dVal) .. ((Settings.DistanceUnit == "METERS") and "m" or "st")
 	else DistanceAlertLabel.Visible = false end
+
+	-- Item ESP Logic (Optimized)
+	if Settings.ItemESP then
+		for _, obj in pairs(workspace:GetDescendants()) do
+			if obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle")) then
+				if not ItemHighlights[obj] then
+					local highlight = Instance.new("Highlight")
+					highlight.FillColor = Accent
+					highlight.OutlineColor = Color3.new(1,1,1)
+					highlight.FillTransparency = 0.5
+					highlight.OutlineTransparency = 0
+					highlight.Parent = obj
+					ItemHighlights[obj] = highlight
+				end
+			end
+		end
+	else
+		for obj, highlight in pairs(ItemHighlights) do
+			pcall(function() highlight:Destroy() end)
+		end
+		ItemHighlights = {}
+	end
 
 	-- ESP Loop
 	pcall(function()
@@ -537,7 +604,11 @@ Connect(UserInputService.InputBegan, function(input, gameProcessed)
 	if gameProcessed or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 	if ListeningFor then
 		Keybinds[ListeningFor] = (input.KeyCode == Enum.KeyCode.Escape) and false or input.KeyCode
-		if KeybindButtons[ListeningFor] then KeybindButtons[ListeningFor].Text = "  " .. (SafeFind({{id="ToggleMenu",label="TOGGLE MENU"},{id="Lines",label="TRACERS"},{id="Names",label="NAMES"},{id="Skeleton",label="SKELETON"},{id="Boxes",label="BOXES"},{id="Radar",label="RADAR"},{id="ESPPreview",label="ESP PREVIEW"}}, function(a) return a.id == ListeningFor end) and "UNKNOWN" or ListeningFor) .. ": " .. (Keybinds[ListeningFor] and Keybinds[ListeningFor].Name or "NONE") end
+		if KeybindButtons[ListeningFor] then 
+			local actionName = "UNKNOWN"
+			for _, act in ipairs(KeybindActions) do if act.id == ListeningFor then actionName = act.label break end end
+			KeybindButtons[ListeningFor].Text = "  " .. actionName .. ": " .. (Keybinds[ListeningFor] and Keybinds[ListeningFor].Name or "NONE") 
+		end
 		ListeningFor = nil; PlayClick(); return
 	end
 	for actionId, boundKey in pairs(Keybinds) do
