@@ -21,7 +21,7 @@ task.spawn(function()
         SkeletonThickness = 1.5, Smoothness = 24, Boxes = false, BoxThickness = 1.5,
         BoxColorMode = "ACCENT", HealthBar = false, HealthText = false, HealthBarWidth = 4,
         Distance = false, DistanceUnit = "STUDS", DistanceTextSize = 11, MaxDistance = 0,
-        HideTeammates = false, Radar = false, RadarSize = 140, RadarRange = 150,
+        HideTeammates = false, EnemyTeamESP = false, Radar = false, RadarSize = 140, RadarRange = 150,
         GUIScale = 1, Theme = "RED", Title = "H3AD SH0T",
         Rainbow = false, RainbowSpeed = 1, CustomColor = "", Toasts = true,
         Watermark = true, LayoutMode = "AUTO", Crosshair = false,
@@ -90,7 +90,6 @@ task.spawn(function()
     local AccentBound = {}
     local function Bind(object, property) object[property] = Accent; table.insert(AccentBound, { Object = object, Property = property }); return object end
     
-    -- FIXED: Robust RecomputeAccent that updates all bound UI elements
     local function RecomputeAccent()
         if Settings.CustomColor ~= "" then 
             local ok, col = pcall(function() return Color3.fromHex(Settings.CustomColor) end)
@@ -99,9 +98,7 @@ task.spawn(function()
             Accent = Themes[Settings.Theme] 
         end
         for _, item in ipairs(AccentBound) do 
-            if item.Object and item.Object.Parent then 
-                item.Object[item.Property] = Accent 
-            end 
+            if item.Object and item.Object.Parent then item.Object[item.Property] = Accent end 
         end
     end
 
@@ -145,7 +142,6 @@ task.spawn(function()
         btn.MouseButton1Click:Connect(function() PlayClick() end); return btn
     end
 
-    -- FIXED: Number inputs now properly update settings and trigger callbacks on FocusLost
     local function CreateNumberInput(parent, labelText, key, min, max, onChange)
         local container = Instance.new("Frame"); container.Size = UDim2.new(1, 0, 0, 42); container.BackgroundColor3 = Color3.fromRGB(22, 22, 28); container.BorderSizePixel = 0; container.Parent = parent; Corner(container, 8); Stroke(container, Color3.fromRGB(35, 35, 45), 1)
         local textLabel = Label(container, labelText, 12, Color3.fromRGB(220, 220, 230), Enum.Font.GothamMedium); textLabel.Size = UDim2.new(1, -100, 1, 0); textLabel.Position = UDim2.fromOffset(14, 0); textLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -203,11 +199,9 @@ task.spawn(function()
     for _, name in ipairs({ "DASHBOARD", "PLAYERS", "VISUALS", "BOXES", "HEALTH", "DISTANCE", "FILTERS", "RADAR", "HUD", "MISC", "KEYBINDS", "CONFIG", "INTEL", "LOG", "SETTINGS", "DEBUG" }) do CreateNav(name) end
     for n, b in pairs(NavButtons) do local isCurrent = (n == "DASHBOARD"); b.Indicator.Visible = isCurrent; b.Button.BackgroundColor3 = isCurrent and Color3.fromRGB(30, 30, 40) or Color3.fromRGB(20, 20, 28); b.Button.TextColor3 = isCurrent and Color3.new(1,1,1) or Color3.fromRGB(160, 160, 175); Pages[n].Visible = isCurrent end
 
-    -- ===== DASHBOARD =====
     CreateSection(DashboardPage, "OVERVIEW"); Label(DashboardPage, "Welcome to H3AD SH0T", 18, Color3.new(1,1,1), Enum.Font.GothamBold).Size = UDim2.new(1, 0, 0, 30)
     CreateSection(DashboardPage, "QUICK TOGGLES"); CreateToggle(DashboardPage, "Tracers", "Lines"); CreateToggle(DashboardPage, "Player Names", "Names"); CreateToggle(DashboardPage, "Skeleton", "Skeleton"); CreateToggle(DashboardPage, "Boxes", "Boxes"); CreateToggle(DashboardPage, "Radar", "Radar")
 
-    -- ===== INTEL PAGE =====
     CreateSection(IntelPage, "CHAT INTERCEPTOR"); Label(IntelPage, "Reads chats even if the game hides the UI.", 10, Color3.fromRGB(145, 145, 155)).Size = UDim2.new(1, 0, 0, 30); CreateToggle(IntelPage, "Universal Chat Spy", "ChatSpy")
     CreateSection(IntelPage, "CHAT HISTORY LOG")
     local ChatLogScroll = Instance.new("ScrollingFrame"); ChatLogScroll.Size = UDim2.new(1, 0, 0, 250); ChatLogScroll.BackgroundColor3 = Color3.fromRGB(15, 15, 20); ChatLogScroll.BorderSizePixel = 0; ChatLogScroll.ScrollBarThickness = 4; ChatLogScroll.CanvasSize = UDim2.new(0, 0, 0, 0); ChatLogScroll.Parent = IntelPage; ChatLogScroll.ScrollBarImageColor3 = Accent; Corner(ChatLogScroll, 8); AddListLayout(ChatLogScroll)
@@ -223,7 +217,6 @@ task.spawn(function()
     Players.PlayerAdded:Connect(HookPlayerChat)
     if TextChatService then pcall(function() TextChatService.OnIncomingMessage = function(message) if Settings.ChatSpy then local sender = message.TextSource; if sender then AddChatMessage(sender.Name, message.Text) end end; return message end end) end
 
-    -- ===== PLAYERS PAGE =====
     CreateSection(PlayersPage, "PLAYER LIST")
     local PlayerListScroll = Instance.new("ScrollingFrame"); PlayerListScroll.Size = UDim2.new(1, 0, 0, 200); PlayerListScroll.BackgroundTransparency = 1; PlayerListScroll.BorderSizePixel = 0; PlayerListScroll.ScrollBarThickness = 4; PlayerListScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayerListScroll.Parent = PlayersPage; PlayerListScroll.ScrollBarImageColor3 = Accent; AddListLayout(PlayerListScroll)
     local PlayerSearch = Instance.new("TextBox"); PlayerSearch.Size = UDim2.new(1, 0, 0, 36); PlayerSearch.BackgroundColor3 = Color3.fromRGB(22, 22, 30); PlayerSearch.PlaceholderText = "Search players..."; PlayerSearch.PlaceholderColor3 = Color3.fromRGB(100, 100, 120); PlayerSearch.Text = ""; PlayerSearch.TextColor3 = Color3.new(1,1,1); PlayerSearch.Font = Enum.Font.GothamMedium; PlayerSearch.TextSize = 12; PlayerSearch.BorderSizePixel = 0; PlayerSearch.Parent = PlayersPage; Corner(PlayerSearch, 8)
@@ -288,7 +281,7 @@ task.spawn(function()
     CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
     CreateSection(HealthPage, "HEALTH"); CreateToggle(HealthPage, "Health Bar", "HealthBar"); CreateToggle(HealthPage, "Health Text", "HealthText"); CreateNumberInput(HealthPage, "Bar Width", "HealthBarWidth", 2, 10)
     CreateSection(DistancePage, "DISTANCE"); CreateToggle(DistancePage, "Show Distance", "Distance"); CreateToggle(DistancePage, "Speed ESP", "SpeedESP"); CreateNumberInput(DistancePage, "Text Size", "DistanceTextSize", 8, 18)
-    CreateSection(FiltersPage, "FILTERS"); CreateToggle(FiltersPage, "Hide Teammates", "HideTeammates"); CreateToggle(FiltersPage, "Distance Alert", "DistanceAlert"); CreateNumberInput(FiltersPage, "Max Distance", "MaxDistance", 0, 10000); CreateNumberInput(FiltersPage, "Alert Range", "DistanceAlertRange", 5, 200)
+    CreateSection(FiltersPage, "FILTERS"); CreateToggle(FiltersPage, "Hide Teammates", "HideTeammates"); CreateToggle(FiltersPage, "ESP Enemy Team Only", "EnemyTeamESP"); CreateToggle(FiltersPage, "Distance Alert", "DistanceAlert"); CreateNumberInput(FiltersPage, "Max Distance", "MaxDistance", 0, 10000); CreateNumberInput(FiltersPage, "Alert Range", "DistanceAlertRange", 5, 200)
     CreateSection(RadarPage, "RADAR SETTINGS"); CreateToggle(RadarPage, "Enable Radar", "Radar"); CreateNumberInput(RadarPage, "Radar Size", "RadarSize", 80, 300); CreateNumberInput(RadarPage, "Radar Range", "RadarRange", 30, 1000)
     CreateSection(HudPage, "HUD ELEMENTS"); CreateToggle(HudPage, "Watermark", "Watermark"); CreateToggle(HudPage, "FPS Counter", "FPS"); CreateToggle(HudPage, "Player Counter", "PlayerCounter"); CreateToggle(HudPage, "Ping Display", "PingDisplay"); CreateToggle(HudPage, "Crosshair", "Crosshair"); CreateToggle(HudPage, "Show Notifications", "ShowToasts")
 
@@ -315,7 +308,6 @@ task.spawn(function()
     CreateSection(SettingsPage, "APPEARANCE"); CreateCycleBtn(SettingsPage, "Theme Color", "Theme", ThemeNames, RecomputeAccent); CreateNumberInput(SettingsPage, "GUI Scale", "GUIScale", 0.5, 1.5); CreateToggle(SettingsPage, "Rainbow Accent", "Rainbow"); CreateNumberInput(SettingsPage, "Rainbow Speed", "RainbowSpeed", 0.2, 5)
     CreateSection(DebugPage, "SYSTEM"); local ResetBtn = CreateButton(DebugPage, "Reset All Settings"); ResetBtn.MouseButton1Click:Connect(function() for k, v in pairs(Defaults) do Settings[k] = v end; RecomputeAccent(); UpdateButtonSize(); PlayClick() end)
 
-    -- ===== OVERLAY & ESP SETUP =====
     local WatermarkBg = Instance.new("Frame"); WatermarkBg.BackgroundColor3 = Color3.fromRGB(12, 12, 16); WatermarkBg.BackgroundTransparency = 0.2; WatermarkBg.BorderSizePixel = 0; WatermarkBg.AnchorPoint = Vector2.new(1, 0); WatermarkBg.Position = UDim2.new(1, -16, 0, 16); WatermarkBg.Size = UDim2.fromOffset(240, 26); WatermarkBg.Visible = Settings.Watermark; WatermarkBg.Parent = Overlay; Corner(WatermarkBg, 6); Bind(Stroke(WatermarkBg, Accent, 1), "Color")
     local WatermarkLabel = Label(WatermarkBg, "Made by @itsrealsomthing", 11, Color3.fromRGB(240, 240, 245), Enum.Font.GothamBold); WatermarkLabel.Size = UDim2.new(1, -12, 1, 0); WatermarkLabel.Position = UDim2.fromOffset(6, 0); WatermarkLabel.TextXAlignment = Enum.TextXAlignment.Left; Bind(WatermarkLabel, "TextColor3")
     local HudStatsBg = Instance.new("Frame"); HudStatsBg.BackgroundColor3 = Color3.fromRGB(12, 12, 16); HudStatsBg.BackgroundTransparency = 0.2; HudStatsBg.BorderSizePixel = 0; HudStatsBg.AnchorPoint = Vector2.new(1, 0); HudStatsBg.Position = UDim2.new(1, -16, 0, 46); HudStatsBg.Size = UDim2.fromOffset(240, 26); HudStatsBg.Visible = Settings.FPS or Settings.PlayerCounter or Settings.PingDisplay; HudStatsBg.Parent = Overlay; Corner(HudStatsBg, 6); Bind(Stroke(HudStatsBg, Accent, 1), "Color")
@@ -365,10 +357,9 @@ task.spawn(function()
         local tracer = Instance.new("Frame"); tracer.AnchorPoint = Vector2.new(0.5,0.5); tracer.BorderSizePixel = 0; tracer.Parent = holder
         local headDot = Instance.new("Frame"); headDot.AnchorPoint = Vector2.new(0.5,0.5); headDot.BorderSizePixel = 0; headDot.Visible = false; headDot.Parent = holder; Corner(headDot, 99)
         local boneLines = {}; for i = 1, 16 do local bLine = Instance.new("Frame"); bLine.AnchorPoint = Vector2.new(0.5,0.5); bLine.BorderSizePixel = 0; bLine.Parent = holder; boneLines[i] = bLine end
-        local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, ageLabel = ageLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil, cham = nil, chamColor = nil, weaponName = nil, weaponTime = 0, backpackNames = nil }; PlayerEsp[userId] = entry; return entry
+        local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, ageLabel = ageLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil, weaponName = nil, weaponTime = 0, backpackNames = nil }; PlayerEsp[userId] = entry; return entry
     end
 
-    -- ===== FLOATING OPEN BUTTON =====
     local ToggleGui = Instance.new("ScreenGui"); ToggleGui.Name = "H3AD_SH0T_TOGGLE"; ToggleGui.ResetOnSpawn = false; ToggleGui.IgnoreGuiInset = true; ToggleGui.DisplayOrder = 100001; ToggleGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; ToggleGui.Parent = PlayerGui
     FloatingButton = Instance.new("TextButton"); FloatingButton.AnchorPoint = Vector2.new(0, 0.5); FloatingButton.Position = UDim2.new(0, 20, 0.5, 0); FloatingButton.BackgroundColor3 = Color3.fromRGB(20, 20, 28); FloatingButton.Text = "H3"; FloatingButton.TextColor3 = Accent; FloatingButton.Font = Enum.Font.GothamBlack; FloatingButton.AutoButtonColor = false; FloatingButton.Active = true; FloatingButton.Parent = ToggleGui; Corner(FloatingButton, 99); FloatingStroke = Stroke(FloatingButton, Accent, 2)
     UpdateButtonSize()
@@ -392,7 +383,7 @@ task.spawn(function()
 
     Players.PlayerRemoving:Connect(function(player)
         local uid = player.UserId; local entry = PlayerEsp[uid]
-        if entry then if entry.cham and entry.cham.Parent then entry.cham:Destroy() end; if entry.holder and entry.holder.Parent then entry.holder:Destroy() end; PlayerEsp[uid] = nil end
+        if entry then if entry.holder and entry.holder.Parent then entry.holder:Destroy() end; PlayerEsp[uid] = nil end
         local blip = RadarBlips[uid]; if blip and blip.Parent then blip:Destroy() end; RadarBlips[uid] = nil
         if CurrentTarget == uid then CurrentTarget = "ALL" end
         if SpectatingPlayer == player then SpectatingPlayer = nil; cam.CameraType = Enum.CameraType.Custom end
@@ -415,13 +406,7 @@ task.spawn(function()
     local lastFPS, lastPlayerCount = 0, 0; local lastFOV = nil; local itemCheckTimer = 0
     Connect(RunService.RenderStepped, function(dt)
         if not Running then return end
-        
-        -- FIXED: Rainbow mode updates Accent and UI every frame smoothly
-        if Settings.Rainbow then 
-            Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1)
-            RecomputeAccent() 
-        end
-        
+        if Settings.Rainbow then Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1); RecomputeAccent() end
         FrameCount = FrameCount + 1; FPSTimer = FPSTimer + dt; if FPSTimer >= 1 then FPSValue = FrameCount; FrameCount = 0; FPSTimer = 0 end
         
         local wantFOV = Settings.FOVEnabled and Settings.FOVValue or 70; if wantFOV ~= lastFOV then cam.FieldOfView = wantFOV; lastFOV = wantFOV end
@@ -442,80 +427,23 @@ task.spawn(function()
         RadarFrame.Visible = Settings.Radar; RadarFrame.Size = UDim2.fromOffset(Settings.RadarSize, Settings.RadarSize)
 
         local myChar = LocalPlayer.Character; local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart"); local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-        if myRoot and myHum then 
-            if Settings.Noclip then for _, part in pairs(myChar:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
-            myHum.WalkSpeed = Settings.SpeedHack and Settings.SpeedValue or 16 
-        end
+        if myRoot and myHum then if Settings.Noclip then for _, part in pairs(myChar:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end; myHum.WalkSpeed = Settings.SpeedHack and Settings.SpeedValue or 16 end
 
-        if Settings.AutoTargetNearest and myRoot then 
-            local closestDist, closestPlayer = Settings.AutoTargetRange, nil
-            for _, player in ipairs(Players:GetPlayers()) do 
-                if player ~= LocalPlayer then 
-                    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-                    if root then 
-                        local dist = (root.Position - myRoot.Position).Magnitude
-                        if dist < closestDist then closestDist = dist; closestPlayer = player end 
-                    end 
-                end 
-            end
-            if closestPlayer then CurrentTarget = closestPlayer.UserId end 
-        end
+        if Settings.AutoTargetNearest and myRoot then local closestDist, closestPlayer = Settings.AutoTargetRange, nil; for _, player in ipairs(Players:GetPlayers()) do if player ~= LocalPlayer then local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then local dist = (root.Position - myRoot.Position).Magnitude; if dist < closestDist then closestDist = dist; closestPlayer = player end end end end; if closestPlayer then CurrentTarget = closestPlayer.UserId end end
 
-        if SpectatingPlayer then 
-            local targetChar = SpectatingPlayer.Character; local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
-            if targetRoot then 
-                local targetPos = targetRoot.Position
-                local offset = Vector3.new(math.cos(SpectatePitch) * math.sin(SpectateYaw) * SpectateDistance, math.sin(SpectatePitch) * SpectateDistance + 2, math.cos(SpectatePitch) * math.cos(SpectateYaw) * SpectateDistance)
-                cam.CFrame = CFrame.new(targetPos + offset, targetPos + Vector3.new(0, 2, 0)) 
-            end 
-        else 
-            if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end 
-        end
+        if SpectatingPlayer then local targetChar = SpectatingPlayer.Character; local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart"); if targetRoot then local targetPos = targetRoot.Position; local offset = Vector3.new(math.cos(SpectatePitch) * math.sin(SpectateYaw) * SpectateDistance, math.sin(SpectatePitch) * SpectateDistance + 2, math.cos(SpectatePitch) * math.cos(SpectateYaw) * SpectateDistance); cam.CFrame = CFrame.new(targetPos + offset, targetPos + Vector3.new(0, 2, 0)) end else if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end end
 
         local closestAlertPlayer, closestAlertDist = nil, math.huge
-        if Settings.DistanceAlert and myRoot then 
-            for _, player in ipairs(Players:GetPlayers()) do 
-                if player ~= LocalPlayer then 
-                    local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local root = char and char:FindFirstChild("HumanoidRootPart")
-                    if char and hum and hum.Health > 0 and root and not (Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team) then 
-                        local dist = (root.Position - myRoot.Position).Magnitude
-                        if dist < Settings.DistanceAlertRange and dist < closestAlertDist then closestAlertDist = dist; closestAlertPlayer = player end 
-                    end 
-                end 
-            end 
-        end
-        if closestAlertPlayer then 
-            DistanceAlertLabel.Visible = true
-            local dVal = (Settings.DistanceUnit == "METERS") and (closestAlertDist * 0.28) or closestAlertDist
-            DistanceAlertLabel.Text = "⚠ " .. closestAlertPlayer.Name .. " • " .. string.format("%.0f", dVal) .. ((Settings.DistanceUnit == "METERS") and "m" or "st") 
-        else 
-            DistanceAlertLabel.Visible = false 
-        end
+        if Settings.DistanceAlert and myRoot then for _, player in ipairs(Players:GetPlayers()) do if player ~= LocalPlayer then local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local root = char and char:FindFirstChild("HumanoidRootPart"); if char and hum and hum.Health > 0 and root and not (Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team) then local dist = (root.Position - myRoot.Position).Magnitude; if dist < Settings.DistanceAlertRange and dist < closestAlertDist then closestAlertDist = dist; closestAlertPlayer = player end end end end end
+        if closestAlertPlayer then DistanceAlertLabel.Visible = true; local dVal = (Settings.DistanceUnit == "METERS") and (closestAlertDist * 0.28) or closestAlertDist; DistanceAlertLabel.Text = "⚠ " .. closestAlertPlayer.Name .. " • " .. string.format("%.0f", dVal) .. ((Settings.DistanceUnit == "METERS") and "m" or "st") else DistanceAlertLabel.Visible = false end
 
         TargetLaserLine.Visible = false; local targetPlayerObj = nil
         if Settings.TargetLaser and CurrentTarget ~= "ALL" then targetPlayerObj = Players:GetPlayerByUserId(CurrentTarget) end
-        if targetPlayerObj and targetPlayerObj.Character and targetPlayerObj.Character:FindFirstChild("HumanoidRootPart") and myRoot then 
-            local myScreenPos = cam:WorldToViewportPoint(myRoot.Position)
-            local targetScreenPos = cam:WorldToViewportPoint(targetPlayerObj.Character.HumanoidRootPart.Position)
-            if myScreenPos.Z > 0 and targetScreenPos.Z > 0 then 
-                TargetLaserLine.Visible = true
-                DrawLineFrame(TargetLaserLine, Vector2.new(myScreenPos.X, myScreenPos.Y), Vector2.new(targetScreenPos.X, targetScreenPos.Y), 3, Accent, 0.4) 
-            end 
-        end
+        if targetPlayerObj and targetPlayerObj.Character and targetPlayerObj.Character:FindFirstChild("HumanoidRootPart") and myRoot then local myScreenPos = cam:WorldToViewportPoint(myRoot.Position); local targetScreenPos = cam:WorldToViewportPoint(targetPlayerObj.Character.HumanoidRootPart.Position); if myScreenPos.Z > 0 and targetScreenPos.Z > 0 then TargetLaserLine.Visible = true; DrawLineFrame(TargetLaserLine, Vector2.new(myScreenPos.X, myScreenPos.Y), Vector2.new(targetScreenPos.X, targetScreenPos.Y), 3, Accent, 0.4) end end
 
         local vpSize = cam.ViewportSize; local camPos = cam.CFrame.Position; local camFwd = cam.CFrame.LookVector; local camRight = cam.CFrame.RightVector
         local nearestPlayer, nearestDist = nil, math.huge
-        if Settings.AutoHighlightNearest or Settings.AutoTracerNearest or Settings.DirectionalArrows or Settings.NearestItemESP or Settings.NearestBackpackESP or Settings.NearestWeaponESP then 
-            for _, p in ipairs(Players:GetPlayers()) do 
-                if p ~= LocalPlayer then 
-                    local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-                    if r and myRoot then 
-                        local d = (r.Position - myRoot.Position).Magnitude
-                        if d < nearestDist then nearestDist = d; nearestPlayer = p end 
-                    end 
-                end 
-            end 
-        end
+        if Settings.AutoHighlightNearest or Settings.AutoTracerNearest or Settings.DirectionalArrows or Settings.NearestItemESP or Settings.NearestBackpackESP or Settings.NearestWeaponESP then for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart"); if r and myRoot then local d = (r.Position - myRoot.Position).Magnitude; if d < nearestDist then nearestDist = d; nearestPlayer = p end end end end end
 
         local searchedTargetPlayer = nil
         if (Settings.TargetChams or Settings.TargetTracer or Settings.TargetBox or Settings.TargetWeaponESP or Settings.TargetBackpackESP or Settings.TargetItemESP) and Settings.SearchTargetName ~= "" then
@@ -524,48 +452,16 @@ task.spawn(function()
         end
 
         TargetArrow.Visible = false
-        if Settings.DirectionalArrows and nearestPlayer then 
-            local tRoot = nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
-            if tRoot then 
-                local _, onScreen = cam:WorldToViewportPoint(tRoot.Position)
-                if not onScreen then 
-                    local toTarget = tRoot.Position - camPos
-                    local dotF = toTarget:Dot(camFwd); local dotR = toTarget:Dot(camRight)
-                    local targetRot = math.deg(math.atan2(dotR, dotF)) - 90
-                    local diff = targetRot - currentArrowRot
-                    while diff > 180 do diff = diff - 360 end
-                    while diff < -180 do diff = diff + 360 end
-                    currentArrowRot = currentArrowRot + diff * math.clamp(dt * 12, 0, 1)
-                    TargetArrow.Visible = true; TargetArrow.Position = UDim2.fromOffset(vpSize.X / 2, vpSize.Y - 60); TargetArrow.Rotation = currentArrowRot
-                    taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent 
-                else currentArrowRot = 0 end 
-            end 
-        end
+        if Settings.DirectionalArrows and nearestPlayer then local tRoot = nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart"); if tRoot then local _, onScreen = cam:WorldToViewportPoint(tRoot.Position); if not onScreen then local toTarget = tRoot.Position - camPos; local dotF = toTarget:Dot(camFwd); local dotR = toTarget:Dot(camRight); local targetRot = math.deg(math.atan2(dotR, dotF)) - 90; local diff = targetRot - currentArrowRot; while diff > 180 do diff = diff - 360 end; while diff < -180 do diff = diff + 360 end; currentArrowRot = currentArrowRot + diff * math.clamp(dt * 12, 0, 1); TargetArrow.Visible = true; TargetArrow.Position = UDim2.fromOffset(vpSize.X / 2, vpSize.Y - 60); TargetArrow.Rotation = currentArrowRot; taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent else currentArrowRot = 0 end end end
 
-        itemCheckTimer = itemCheckTimer + dt
-        local showGlobalItems = Settings.ItemESP
-        local showNearestItems = Settings.NearestItemESP and nearestPlayer and nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
-        local showTargetItems = Settings.TargetItemESP and searchedTargetPlayer and searchedTargetPlayer.Character and searchedTargetPlayer.Character:FindFirstChild("HumanoidRootPart")
-        
+        itemCheckTimer = itemCheckTimer + dt; local showGlobalItems = Settings.ItemESP; local showNearestItems = Settings.NearestItemESP and nearestPlayer and nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart"); local showTargetItems = Settings.TargetItemESP and searchedTargetPlayer and searchedTargetPlayer.Character and searchedTargetPlayer.Character:FindFirstChild("HumanoidRootPart")
         if itemCheckTimer >= 0.5 then
             itemCheckTimer = 0
             for obj, highlight in pairs(ItemHighlights) do
                 if not obj:IsDescendantOf(workspace) then ItemHighlights[obj] = nil; continue end
                 if showGlobalItems then highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0
-                elseif showNearestItems then 
-                    local pos = nil
-                    if obj:IsA("BasePart") then pos = obj.Position elseif obj:FindFirstChild("Handle") and obj.Handle:IsA("BasePart") then pos = obj.Handle.Position elseif obj:IsA("Model") and obj.PrimaryPart then pos = obj.PrimaryPart.Position end
-                    if pos then 
-                        local dist = (pos - nearestPlayer.Character.HumanoidRootPart.Position).Magnitude
-                        if dist < 60 then highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0 else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
-                    else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
-                elseif showTargetItems then 
-                    local pos = nil
-                    if obj:IsA("BasePart") then pos = obj.Position elseif obj:FindFirstChild("Handle") and obj.Handle:IsA("BasePart") then pos = obj.Handle.Position elseif obj:IsA("Model") and obj.PrimaryPart then pos = obj.PrimaryPart.Position end
-                    if pos then 
-                        local dist = (pos - searchedTargetPlayer.Character.HumanoidRootPart.Position).Magnitude
-                        if dist < 60 then highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0 else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
-                    else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
+                elseif showNearestItems then local pos = nil; if obj:IsA("BasePart") then pos = obj.Position elseif obj:FindFirstChild("Handle") and obj.Handle:IsA("BasePart") then pos = obj.Handle.Position elseif obj:IsA("Model") and obj.PrimaryPart then pos = obj.PrimaryPart.Position end; if pos then local dist = (pos - nearestPlayer.Character.HumanoidRootPart.Position).Magnitude; if dist < 60 then highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0 else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
+                elseif showTargetItems then local pos = nil; if obj:IsA("BasePart") then pos = obj.Position elseif obj:FindFirstChild("Handle") and obj.Handle:IsA("BasePart") then pos = obj.Handle.Position elseif obj:IsA("Model") and obj.PrimaryPart then pos = obj.PrimaryPart.Position end; if pos then local dist = (pos - searchedTargetPlayer.Character.HumanoidRootPart.Position).Magnitude; if dist < 60 then highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0 else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
                 else highlight.FillTransparency = 1; highlight.OutlineTransparency = 1 end
             end
         end
@@ -576,152 +472,60 @@ task.spawn(function()
                 local blip = GetRadarBlip(player.UserId)
                 local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local root = char and char:FindFirstChild("HumanoidRootPart"); local head = char and char:FindFirstChild("Head")
                 local tracked = char and hum and hum.Health > 0 and root and cam
-                if not tracked then entry.holder.Visible = false; blip.Visible = false; if entry.cham and entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; continue end
+                if not tracked then entry.holder.Visible = false; blip.Visible = false; continue end
                 
                 local distStuds = myRoot and (root.Position - myRoot.Position).Magnitude or 0
                 if not Settings.ESPPreview then 
                     if Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; continue end
+                    if Settings.EnemyTeamESP and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; continue end
                     if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; continue end 
                 end
                 
                 local targetName = string.lower(Settings.SearchTargetName)
                 local isSearchedTarget = (targetName ~= "" and (string.lower(player.DisplayName) == targetName or string.lower(player.Name) == targetName))
-                local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
-                local isNearest = (player == nearestPlayer)
-                local color = isTarget and HighlightColor or Accent
+                local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget); local isNearest = (player == nearestPlayer); local color = isTarget and HighlightColor or Accent
                 if isSearchedTarget then color = HighlightColor end
 
-                if Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) or (Settings.TargetChams and isSearchedTarget) then
-                    if not entry.cham or not entry.cham.Parent then entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char; entry.chamColor = nil end
-                    local finalColor = color; if entry.chamColor ~= finalColor then entry.cham.FillColor = finalColor; entry.chamColor = finalColor end
-                else if entry.cham then if entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; entry.chamColor = nil end end
+                -- FIXED: Robust Cham logic that survives respawns perfectly
+                local showCham = Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) or (Settings.TargetChams and isSearchedTarget)
+                local existingCham = char:FindFirstChild("H3Highlight")
+                if showCham then
+                    if not existingCham then
+                        existingCham = Instance.new("Highlight")
+                        existingCham.Name = "H3Highlight"
+                        existingCham.OutlineColor = Color3.new(1,1,1)
+                        existingCham.FillTransparency = 0.6
+                        existingCham.OutlineTransparency = 0
+                        existingCham.Parent = char
+                    end
+                    if existingCham.FillColor ~= color then existingCham.FillColor = color end
+                else
+                    if existingCham then existingCham:Destroy() end
+                end
 
-                if Settings.Radar and myRoot then 
-                    local rel = root.Position - myRoot.Position
-                    local yaw = math.atan2(-camFwd.X, -camFwd.Z)
-                    local cosY, sinY = math.cos(-yaw), math.sin(-yaw)
-                    local rx = (rel.X * cosY - rel.Z * sinY) / math.max(1, Settings.RadarRange) * (Settings.RadarSize/2)
-                    local rz = (rel.X * sinY + rel.Z * cosY) / math.max(1, Settings.RadarRange) * (Settings.RadarSize/2)
-                    local mag = math.sqrt(rx * rx + rz * rz); local maxR = (Settings.RadarSize/2) - 4
-                    if mag > maxR then rx = rx / mag * maxR; rz = rz / mag * maxR end
-                    blip.Visible = true; blip.Position = UDim2.new(0.5, rx, 0.5, rz); blip.BackgroundColor3 = color 
-                else blip.Visible = false end
-                
-                local alpha = 1 - math.exp(-math.clamp(Settings.Smoothness, 1, 60) * dt)
-                entry.smoothPos = entry.smoothPos and entry.smoothPos:Lerp(root.Position, alpha) or root.Position
-                local topWorld = (head and head.Position or (entry.smoothPos + Vector3.new(0, 2.5, 0))) + Vector3.new(0, 0.6, 0)
-                local botWorld = entry.smoothPos - Vector3.new(0, 3, 0)
-                local rootScreen, rootOnScreen = cam:WorldToViewportPoint(entry.smoothPos)
-                local topScreen = cam:WorldToViewportPoint(topWorld); local botScreen = cam:WorldToViewportPoint(botWorld)
+                if Settings.Radar and myRoot then local rel = root.Position - myRoot.Position; local yaw = math.atan2(-camFwd.X, -camFwd.Z); local cosY, sinY = math.cos(-yaw), math.sin(-yaw); local rx = (rel.X * cosY - rel.Z * sinY) / math.max(1, Settings.RadarRange) * (Settings.RadarSize/2); local rz = (rel.X * sinY + rel.Z * cosY) / math.max(1, Settings.RadarRange) * (Settings.RadarSize/2); local mag = math.sqrt(rx * rx + rz * rz); local maxR = (Settings.RadarSize/2) - 4; if mag > maxR then rx = rx / mag * maxR; rz = rz / mag * maxR end; blip.Visible = true; blip.Position = UDim2.new(0.5, rx, 0.5, rz); blip.BackgroundColor3 = color else blip.Visible = false end
+                local alpha = 1 - math.exp(-math.clamp(Settings.Smoothness, 1, 60) * dt); entry.smoothPos = entry.smoothPos and entry.smoothPos:Lerp(root.Position, alpha) or root.Position
+                local topWorld = (head and head.Position or (entry.smoothPos + Vector3.new(0, 2.5, 0))) + Vector3.new(0, 0.6, 0); local botWorld = entry.smoothPos - Vector3.new(0, 3, 0)
+                local rootScreen, rootOnScreen = cam:WorldToViewportPoint(entry.smoothPos); local topScreen = cam:WorldToViewportPoint(topWorld); local botScreen = cam:WorldToViewportPoint(botWorld)
                 if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; continue end
-                
-                entry.holder.Visible = true
-                local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500)
-                local boxWidth = math.clamp(boxHeight * 0.58, 10, 350)
-                local centerX = rootScreen.X; local centerY = (topScreen.Y + botScreen.Y) * 0.5
-                local useCorners = Settings.CornerBoxes and not Settings.Boxes
-                
-                -- FIXED: Box and Corner logic correctly applies settings
-                local showBox = Settings.Boxes or (Settings.TargetBox and isSearchedTarget)
-                entry.box.Visible = showBox and not useCorners
-                if showBox and not useCorners then 
-                    entry.box.Size = UDim2.fromOffset(boxWidth, boxHeight)
-                    entry.box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, centerY - boxHeight * 0.5)
-                    entry.boxStroke.Color = color
-                    entry.boxStroke.Thickness = Settings.BoxThickness -- FIXED: Uses setting
-                end
-                if useCorners then 
-                    local cl = Settings.CornerBoxLength -- FIXED: Uses setting
-                    local t = Settings.BoxThickness
-                    local x = centerX - boxWidth * 0.5; local y = centerY - boxHeight * 0.5
-                    DrawCorner(entry.corners.TL_v, entry.corners.TL_h, x, y, boxWidth, boxHeight, cl, t, color, false, false)
-                    DrawCorner(entry.corners.TR_v, entry.corners.TR_h, x + boxWidth, y, boxWidth, boxHeight, cl, t, color, false, true)
-                    DrawCorner(entry.corners.BL_v, entry.corners.BL_h, x, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, false)
-                    DrawCorner(entry.corners.BR_v, entry.corners.BR_h, x + boxWidth, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, true) 
-                else for _, c in pairs(entry.corners) do c.Visible = false end end
-                
+                entry.holder.Visible = true; local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500); local boxWidth = math.clamp(boxHeight * 0.58, 10, 350); local centerX = rootScreen.X; local centerY = (topScreen.Y + botScreen.Y) * 0.5; local useCorners = Settings.CornerBoxes and not Settings.Boxes
+                local showBox = Settings.Boxes or (Settings.TargetBox and isSearchedTarget); entry.box.Visible = showBox and not useCorners
+                if showBox and not useCorners then entry.box.Size = UDim2.fromOffset(boxWidth, boxHeight); entry.box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, centerY - boxHeight * 0.5); entry.boxStroke.Color = color; entry.boxStroke.Thickness = Settings.BoxThickness end
+                if useCorners then local cl = Settings.CornerBoxLength; local t = Settings.BoxThickness; local x = centerX - boxWidth * 0.5; local y = centerY - boxHeight * 0.5; DrawCorner(entry.corners.TL_v, entry.corners.TL_h, x, y, boxWidth, boxHeight, cl, t, color, false, false); DrawCorner(entry.corners.TR_v, entry.corners.TR_h, x + boxWidth, y, boxWidth, boxHeight, cl, t, color, false, true); DrawCorner(entry.corners.BL_v, entry.corners.BL_h, x, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, false); DrawCorner(entry.corners.BR_v, entry.corners.BR_h, x + boxWidth, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, true) else for _, c in pairs(entry.corners) do c.Visible = false end end
                 entry.hpBack.Visible = Settings.HealthBar
-                if Settings.HealthBar then 
-                    local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1)
-                    local barW = Settings.HealthBarWidth
-                    entry.hpBack.Size = UDim2.fromOffset(barW, boxHeight)
-                    entry.hpBack.Position = UDim2.fromOffset(centerX - boxWidth * 0.5 - barW - 4, centerY - boxHeight * 0.5)
-                    entry.hpFill.Size = UDim2.new(1, 0, ratio, 0)
-                    entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0)
-                    entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio) 
-                end
+                if Settings.HealthBar then local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1); local barW = Settings.HealthBarWidth; entry.hpBack.Size = UDim2.fromOffset(barW, boxHeight); entry.hpBack.Position = UDim2.fromOffset(centerX - boxWidth * 0.5 - barW - 4, centerY - boxHeight * 0.5); entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio) end
                 
                 local showWeapon = Settings.WeaponESP or (Settings.NearestWeaponESP and isNearest) or (Settings.TargetWeaponESP and isSearchedTarget)
                 local showBackpack = Settings.BackpackESP or (Settings.NearestBackpackESP and isNearest) or (Settings.TargetBackpackESP and isSearchedTarget)
-                if showWeapon or showBackpack then 
-                    entry.weaponTime = entry.weaponTime + dt
-                    if entry.weaponTime >= 0.25 then 
-                        entry.weaponTime = 0
-                        if showWeapon then local tool = char:FindFirstChildOfClass("Tool"); entry.weaponName = tool and tool.Name or nil else entry.weaponName = nil end
-                        if showBackpack then 
-                            local bp = player:FindFirstChildOfClass("Backpack"); local bpTools = {}
-                            if bp then for _, t in ipairs(bp:GetChildren()) do if t:IsA("Tool") then table.insert(bpTools, t.Name) end end end
-                            entry.backpackNames = #bpTools > 0 and table.concat(bpTools, ", ") or nil 
-                        else entry.backpackNames = nil end 
-                    end 
-                else entry.weaponName = nil; entry.backpackNames = nil end
+                if showWeapon or showBackpack then entry.weaponTime = entry.weaponTime + dt; if entry.weaponTime >= 0.25 then entry.weaponTime = 0; if showWeapon then local tool = char:FindFirstChildOfClass("Tool"); entry.weaponName = tool and tool.Name or nil else entry.weaponName = nil end; if showBackpack then local bp = player:FindFirstChildOfClass("Backpack"); local bpTools = {}; if bp then for _, t in ipairs(bp:GetChildren()) do if t:IsA("Tool") then table.insert(bpTools, t.Name) end end end; entry.backpackNames = #bpTools > 0 and table.concat(bpTools, ", ") or nil else entry.backpackNames = nil end end else entry.weaponName = nil; entry.backpackNames = nil end
                 
-                local lines = {}
-                if Settings.Names then table.insert(lines, player.DisplayName) end
-                if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end
-                if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end
-                if entry.weaponName then table.insert(lines, "[ " .. entry.weaponName .. " ]") end
-                if entry.backpackNames then table.insert(lines, "BP: " .. entry.backpackNames) end
-                if Settings.Distance then 
-                    local dVal = (Settings.DistanceUnit == "METERS") and (distStuds * 0.28) or distStuds
-                    local distText = dVal >= 1000 and string.format("%dk", math.floor(dVal / 1000)) or (dVal >= 100 and string.format("%d", math.floor(dVal)) or string.format("%.1f", dVal))
-                    table.insert(lines, distText .. " " .. ((Settings.DistanceUnit == "METERS") and "m" or "st")) 
-                end
-                if Settings.SpeedESP then local vel = root.Velocity; table.insert(lines, string.format("%.0f st/s", math.sqrt(vel.X * vel.X + vel.Z * vel.Z))) end
-                
-                entry.infoLabel.Visible = (#lines > 0)
-                if #lines > 0 then 
-                    entry.infoLabel.Text = table.concat(lines, " | ")
-                    entry.infoLabel.TextSize = Settings.DistanceTextSize
-                    entry.infoLabel.TextColor3 = color
-                    entry.infoLabel.Size = UDim2.fromOffset(math.max(boxWidth + 40, 120), 22)
-                    entry.infoLabel.Position = UDim2.fromOffset(centerX - entry.infoLabel.Size.X.Offset * 0.5, centerY + boxHeight * 0.5 + 3) 
-                end
-                
-                if Settings.AccountAgeESP then 
-                    local age = player.AccountAge; local ageText = age < 365 and age .. "d" or math.floor(age/365) .. "y"
-                    entry.ageLabel.Visible = true; entry.ageLabel.Text = ageText; entry.ageLabel.Size = UDim2.fromOffset(40, 14); entry.ageLabel.Position = UDim2.fromOffset(centerX - 20, topScreen.Y - 16) 
-                else entry.ageLabel.Visible = false end
-                
-                if Settings.HeadDots and head then 
-                    local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position)
-                    if headOnScreen and headScreen.Z > 0 then 
-                        entry.headDot.Visible = true; entry.headDot.Size = UDim2.fromOffset(Settings.HeadDotSize, Settings.HeadDotSize)
-                        entry.headDot.Position = UDim2.fromOffset(headScreen.X, headScreen.Y); entry.headDot.BackgroundColor3 = color 
-                    else entry.headDot.Visible = false end 
-                else entry.headDot.Visible = false end
-                
-                -- FIXED: Tracer logic correctly applies thickness and transparency settings
-                if Settings.Lines or (Settings.AutoTracerNearest and isNearest) or (Settings.TargetTracer and isSearchedTarget) then 
-                    local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y)
-                    DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, color, Settings.TracerTransparency) 
-                else entry.tracer.Visible = false end
-                
+                local lines = {}; if Settings.Names then table.insert(lines, player.DisplayName) end; if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end; if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end; if entry.weaponName then table.insert(lines, "[ " .. entry.weaponName .. " ]") end; if entry.backpackNames then table.insert(lines, "BP: " .. entry.backpackNames) end; if Settings.Distance then local dVal = (Settings.DistanceUnit == "METERS") and (distStuds * 0.28) or distStuds; local distText = dVal >= 1000 and string.format("%dk", math.floor(dVal / 1000)) or (dVal >= 100 and string.format("%d", math.floor(dVal)) or string.format("%.1f", dVal)); table.insert(lines, distText .. " " .. ((Settings.DistanceUnit == "METERS") and "m" or "st")) end; if Settings.SpeedESP then local vel = root.Velocity; table.insert(lines, string.format("%.0f st/s", math.sqrt(vel.X * vel.X + vel.Z * vel.Z))) end
+                entry.infoLabel.Visible = (#lines > 0); if #lines > 0 then entry.infoLabel.Text = table.concat(lines, " | "); entry.infoLabel.TextSize = Settings.DistanceTextSize; entry.infoLabel.TextColor3 = color; entry.infoLabel.Size = UDim2.fromOffset(math.max(boxWidth + 40, 120), 22); entry.infoLabel.Position = UDim2.fromOffset(centerX - entry.infoLabel.Size.X.Offset * 0.5, centerY + boxHeight * 0.5 + 3) end
+                if Settings.AccountAgeESP then local age = player.AccountAge; local ageText = age < 365 and age .. "d" or math.floor(age/365) .. "y"; entry.ageLabel.Visible = true; entry.ageLabel.Text = ageText; entry.ageLabel.Size = UDim2.fromOffset(40, 14); entry.ageLabel.Position = UDim2.fromOffset(centerX - 20, topScreen.Y - 16) else entry.ageLabel.Visible = false end
+                if Settings.HeadDots and head then local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position); if headOnScreen and headScreen.Z > 0 then entry.headDot.Visible = true; entry.headDot.Size = UDim2.fromOffset(Settings.HeadDotSize, Settings.HeadDotSize); entry.headDot.Position = UDim2.fromOffset(headScreen.X, headScreen.Y); entry.headDot.BackgroundColor3 = color else entry.headDot.Visible = false end else entry.headDot.Visible = false end
+                if Settings.Lines or (Settings.AutoTracerNearest and isNearest) or (Settings.TargetTracer and isSearchedTarget) then local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y); DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, color, Settings.TracerTransparency) else entry.tracer.Visible = false end
                 for _, bLine in ipairs(entry.boneLines) do bLine.Visible = false end
-                if Settings.Skeleton then 
-                    local bones = char:FindFirstChild("UpperTorso") and R15Bones or R6Bones; local lineIdx = 0
-                    for _, pair in ipairs(bones) do 
-                        if lineIdx >= #entry.boneLines then break end
-                        local pA = char:FindFirstChild(pair[1]); local pB = char:FindFirstChild(pair[2])
-                        if pA and pB and pA:IsA("BasePart") and pB:IsA("BasePart") then 
-                            local sA, visA = cam:WorldToViewportPoint(pA.Position); local sB, visB = cam:WorldToViewportPoint(pB.Position)
-                            if visA and visB and sA.Z > 0 and sB.Z > 0 then 
-                                lineIdx = lineIdx + 1
-                                DrawLineFrame(entry.boneLines[lineIdx], Vector2.new(sA.X, sA.Y), Vector2.new(sB.X, sB.Y), Settings.SkeletonThickness, color, 0.1) 
-                            end 
-                        end 
-                    end 
-                end
+                if Settings.Skeleton then local bones = char:FindFirstChild("UpperTorso") and R15Bones or R6Bones; local lineIdx = 0; for _, pair in ipairs(bones) do if lineIdx >= #entry.boneLines then break end; local pA = char:FindFirstChild(pair[1]); local pB = char:FindFirstChild(pair[2]); if pA and pB and pA:IsA("BasePart") and pB:IsA("BasePart") then local sA, visA = cam:WorldToViewportPoint(pA.Position); local sB, visB = cam:WorldToViewportPoint(pB.Position); if visA and visB and sA.Z > 0 and sB.Z > 0 then lineIdx = lineIdx + 1; DrawLineFrame(entry.boneLines[lineIdx], Vector2.new(sA.X, sA.Y), Vector2.new(sB.X, sB.Y), Settings.SkeletonThickness, color, 0.1) end end end end
             end
         end
     end)
