@@ -347,36 +347,27 @@ task.spawn(function()
     Corner(ChatLogScroll, 8)
     AddListLayout(ChatLogScroll)
 
-    local ChatHistory = {}
-    local function AddChatMessage(playerName, message)
+    local function AddChatMessage(name, msg)
         if not Settings.ChatSpy then return end
-        local msgText = string.format("[%s]: %s", playerName, message)
-        table.insert(ChatHistory, 1, msgText)
-        if #ChatHistory > 50 then table.remove(ChatHistory, 51) end
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, 0, 0, 20)
+        row.BackgroundTransparency = 1
+        row.Parent = ChatLogScroll
         
-        local msgLabel = Label(ChatLogScroll, msgText, 11, Color3.fromRGB(220, 220, 230), Enum.Font.Code)
-        msgLabel.Size = UDim2.new(1, -10, 0, 20)
-        msgLabel.TextXAlignment = Enum.TextXAlignment.Left
-        msgLabel.TextWrapped = true
+        local nameLbl = Label(row, name .. ": ", 11, Accent, Enum.Font.GothamBold)
+        nameLbl.Size = UDim2.new(0, 100, 1, 0)
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
         
-        -- Auto scroll to top (newest)
-        task.spawn(function()
-            ChatLogScroll.CanvasPosition = Vector2.new(0, 0)
-        end)
+        local msgLbl = Label(row, msg, 11, Color3.new(1,1,1), Enum.Font.Gotham)
+        msgLbl.Size = UDim2.new(1, -100, 1, 0)
+        msgLbl.Position = UDim2.fromOffset(100, 0)
+        msgLbl.TextXAlignment = Enum.TextXAlignment.Left
+        msgLbl.TextWrapped = true
+        
+        task.spawn(function() ChatLogScroll.CanvasPosition = Vector2.new(0, math.huge) end)
     end
 
-    -- Hook New Chat System
-    if TextChatService then
-        TextChatService.OnIncomingMessage = function(message)
-            if Settings.ChatSpy then
-                local senderName = message.Sender and message.Sender.Name or "System"
-                AddChatMessage(senderName, message.Text)
-            end
-            return message
-        end
-    end
-
-    -- Hook Old Chat System & Player Joins
+    -- Hook Legacy Chat
     local function HookPlayerChat(plr)
         plr.Chatted:Connect(function(msg)
             if Settings.ChatSpy then AddChatMessage(plr.Name, msg) end
@@ -384,6 +375,19 @@ task.spawn(function()
     end
     for _, plr in ipairs(Players:GetPlayers()) do if plr ~= LocalPlayer then HookPlayerChat(plr) end end
     Players.PlayerAdded:Connect(HookPlayerChat)
+
+    -- Hook New Chat System
+    if TextChatService then
+        pcall(function()
+            TextChatService.OnIncomingMessage = function(message)
+                if Settings.ChatSpy then
+                    local sender = message.TextSource
+                    if sender then AddChatMessage(sender.Name, message.Text) end
+                end
+                return message
+            end
+        end)
+    end
 
     -- ===== PAGE CONTENT =====
     CreateSection(DashboardPage, "OVERVIEW"); Label(DashboardPage, "Welcome to H3AD SH0T", 18, Color3.new(1,1,1), Enum.Font.GothamBold).Size = UDim2.new(1, 0, 0, 30)
@@ -479,34 +483,30 @@ task.spawn(function()
     if LocalPlayer.Character then SetupNoFall(LocalPlayer.Character:FindFirstChildOfClass("Humanoid")) end
 
     -- ===== FPS BOOSTER LOGIC =====
-    local originalLighting = {
-        GlobalShadows = Lighting.GlobalShadows,
-        Technology = Lighting.Technology,
-        QualityLevel = Lighting.QualityLevel,
-    }
-    local function ApplyFPSBoost()
-        if Settings.FPSBooster then
+    local savedLightingProps = {}
+    local function ApplyFPSBoost(enable)
+        if enable then
+            savedLightingProps.GlobalShadows = Lighting.GlobalShadows
+            savedLightingProps.Technology = Lighting.Technology
             Lighting.GlobalShadows = false
             Lighting.Technology = Enum.Technology.Compatibility
-            Lighting.QualityLevel = Enum.QualityLevel.Level1
-            for _, v in ipairs(Lighting:GetChildren()) do
-                if v:IsA("Atmosphere") or v:IsA("Clouds") or v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("ColorCorrectionEffect") or v:IsA("SunRaysEffect") then
+            for _, v in ipairs(Lighting:GetDescendants()) do
+                if v:IsA("Atmosphere") or v:IsA("BlurEffect") or v:IsA("BloomEffect") or v:IsA("ColorCorrectionEffect") or v:IsA("SunRaysEffect") or v:IsA("DepthOfFieldEffect") then
+                    if not savedLightingProps[v] then savedLightingProps[v] = v.Enabled end
                     v.Enabled = false
                 end
             end
         else
-            Lighting.GlobalShadows = originalLighting.GlobalShadows
-            Lighting.Technology = originalLighting.Technology
-            Lighting.QualityLevel = originalLighting.QualityLevel
-            for _, v in ipairs(Lighting:GetChildren()) do
-                if v:IsA("Atmosphere") or v:IsA("Clouds") or v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("ColorCorrectionEffect") or v:IsA("SunRaysEffect") then
-                    v.Enabled = true
-                end
+            if savedLightingProps.GlobalShadows ~= nil then Lighting.GlobalShadows = savedLightingProps.GlobalShadows end
+            if savedLightingProps.Technology ~= nil then Lighting.Technology = savedLightingProps.Technology end
+            for obj, state in pairs(savedLightingProps) do
+                if typeof(obj) == "Instance" and obj.Parent then obj.Enabled = state end
             end
+            savedLightingProps = {}
         end
     end
 
-    -- ===== RENDER LOOP (OPTIMIZED) =====
+    -- ===== RENDER LOOP =====
     local lastFPS, lastPlayerCount = 0, 0
     local lastFOV = nil
     local itemCheckTimer = 0
@@ -611,7 +611,7 @@ task.spawn(function()
         local lastFpsState = Settings.FPSBooster
         while Running do
             if Settings.FPSBooster ~= lastFpsState then
-                ApplyFPSBoost()
+                ApplyFPSBoost(Settings.FPSBooster)
                 lastFpsState = Settings.FPSBooster
             end
             task.wait(1)
