@@ -38,6 +38,9 @@ task.spawn(function()
         NearestItemESP = false, NearestBackpackESP = false, NearestWeaponESP = false,
         ChatSpy = true, FPSBooster = false,
         ButtonSize = 50,
+        -- NEW SINGLE PLAYER TRACKER SETTINGS
+        SearchTargetName = "",
+        TargetChams = false, TargetTracer = false, TargetBox = false,
     }
     local Settings = {}
     for k, v in pairs(Defaults) do Settings[k] = v end
@@ -78,7 +81,6 @@ task.spawn(function()
     local DefaultWidth, DefaultHeight = 480, 360
     local CurrentWidth, CurrentHeight = DefaultWidth, DefaultHeight
 
-    -- Forward declarations for the floating button (so MISC slider can reference them)
     local FloatingButton, FloatingStroke, UpdateButtonSize = nil, nil, nil
 
     local ClickSound = Instance.new("Sound")
@@ -190,15 +192,27 @@ task.spawn(function()
         btn.MouseButton1Click:Connect(function() PlayClick() end)
         return btn
     end
+
+    -- FIXED: NumberInput now updates live as you type for better UX
     local function CreateNumberInput(parent, labelText, key, min, max, onChange)
         local container = Instance.new("Frame"); container.Size = UDim2.new(1, 0, 0, 42); container.BackgroundColor3 = Color3.fromRGB(22, 22, 28); container.BorderSizePixel = 0; container.Parent = parent
         Corner(container, 8); Stroke(container, Color3.fromRGB(35, 35, 45), 1)
         local textLabel = Label(container, labelText, 12, Color3.fromRGB(220, 220, 230), Enum.Font.GothamMedium)
         textLabel.Size = UDim2.new(1, -100, 1, 0); textLabel.Position = UDim2.fromOffset(14, 0); textLabel.TextXAlignment = Enum.TextXAlignment.Left
         local box = Instance.new("TextBox"); box.Size = UDim2.fromOffset(80, 28); box.Position = UDim2.new(1, -90, 0.5, -14); box.BackgroundColor3 = Color3.fromRGB(15, 15, 20); box.Text = tostring(Settings[key]); box.TextColor3 = Accent; box.Font = Enum.Font.GothamBold; box.TextSize = 12; box.BorderSizePixel = 0; box.Parent = container; Corner(box, 6); Bind(box, "TextColor3")
-        box.FocusLost:Connect(function() Settings[key] = ReadDecimal(box.Text, Settings[key], min, max); box.Text = tostring(Settings[key]); if onChange then onChange() end; PlayClick() end)
+        
+        -- Live update on typing
+        box:GetPropertyChangedSignal("Text"):Connect(function()
+            local val = ReadDecimal(box.Text, Settings[key], min, max)
+            if val ~= Settings[key] then
+                Settings[key] = val
+                if onChange then onChange() end
+            end
+        end)
+        box.FocusLost:Connect(function() box.Text = tostring(Settings[key]); PlayClick() end)
         return container
     end
+
     local function CreateCycleBtn(parent, label, key, options, onChange)
         local container = Instance.new("Frame"); container.Size = UDim2.new(1, 0, 0, 42); container.BackgroundColor3 = Color3.fromRGB(22, 22, 28); container.BorderSizePixel = 0; container.Parent = parent
         Corner(container, 8); Stroke(container, Color3.fromRGB(35, 35, 45), 1)
@@ -333,15 +347,6 @@ task.spawn(function()
         local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, ageLabel = ageLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil, cham = nil, chamColor = nil, weaponName = nil, weaponTime = 0, backpackNames = nil }; PlayerEsp[userId] = entry; return entry
     end
 
-    -- ===== BUTTON SIZE UPDATER (defined before MISC slider uses it) =====
-    UpdateButtonSize = function()
-        if not FloatingButton then return end
-        local s = math.clamp(Settings.ButtonSize or 50, 30, 120)
-        FloatingButton.Size = UDim2.fromOffset(s, s)
-        FloatingButton.TextSize = math.max(12, s * 0.34)
-        if FloatingStroke then FloatingStroke.Thickness = math.max(1.5, s * 0.04) end
-    end
-
     -- ===== INTEL PAGE (CHAT SPY & HISTORY) =====
     CreateSection(IntelPage, "CHAT INTERCEPTOR")
     Label(IntelPage, "Reads chats even if the game hides the UI.", 10, Color3.fromRGB(145, 145, 155)).Size = UDim2.new(1, 0, 0, 30)
@@ -400,12 +405,14 @@ task.spawn(function()
     CreateSection(DashboardPage, "OVERVIEW"); Label(DashboardPage, "Welcome to H3AD SH0T", 18, Color3.new(1,1,1), Enum.Font.GothamBold).Size = UDim2.new(1, 0, 0, 30)
     CreateSection(DashboardPage, "QUICK TOGGLES"); CreateToggle(DashboardPage, "Tracers", "Lines"); CreateToggle(DashboardPage, "Player Names", "Names"); CreateToggle(DashboardPage, "Skeleton", "Skeleton"); CreateToggle(DashboardPage, "Boxes", "Boxes"); CreateToggle(DashboardPage, "Radar", "Radar")
 
+    -- PLAYERS PAGE (Fixed: Removed Target button, Added Single Player Tracker)
     CreateSection(PlayersPage, "PLAYER LIST")
     local PlayerSearch = Instance.new("TextBox"); PlayerSearch.Size = UDim2.new(1, 0, 0, 36); PlayerSearch.BackgroundColor3 = Color3.fromRGB(22, 22, 30); PlayerSearch.PlaceholderText = "Search players..."; PlayerSearch.PlaceholderColor3 = Color3.fromRGB(100, 100, 120); PlayerSearch.Text = ""; PlayerSearch.TextColor3 = Color3.new(1,1,1); PlayerSearch.Font = Enum.Font.GothamMedium; PlayerSearch.TextSize = 12; PlayerSearch.BorderSizePixel = 0; PlayerSearch.Parent = PlayersPage; Corner(PlayerSearch, 8)
     local PlayerListScroll = Instance.new("ScrollingFrame"); PlayerListScroll.Size = UDim2.new(1, 0, 0, 200); PlayerListScroll.BackgroundTransparency = 1; PlayerListScroll.BorderSizePixel = 0; PlayerListScroll.ScrollBarThickness = 4; PlayerListScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayerListScroll.Parent = PlayersPage; PlayerListScroll.ScrollBarImageColor3 = Accent; AddListLayout(PlayerListScroll)
     local SpectateExitBtn = CreateButton(PlayersPage, "STOP SPECTATING")
     SpectateExitBtn.Visible = false; SpectateExitBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
     SpectateExitBtn.MouseButton1Click:Connect(function() SpectatingPlayer = nil; SpectateExitBtn.Visible = false; cam.CameraType = Enum.CameraType.Custom; PlayClick() end)
+    
     local function RefreshPlayers()
         for _, child in ipairs(PlayerListScroll:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
         local search = string.lower(PlayerSearch.Text)
@@ -413,11 +420,16 @@ task.spawn(function()
             if player ~= LocalPlayer and (search == "" or string.find(string.lower(player.DisplayName), search, 1, true)) then
                 local row = Instance.new("Frame"); row.Size = UDim2.new(1, 0, 0, 70); row.BackgroundColor3 = Color3.fromRGB(25, 25, 32); row.BorderSizePixel = 0; row.Parent = PlayerListScroll; Corner(row, 6)
                 local nameBtn = Instance.new("TextButton"); nameBtn.Size = UDim2.new(1, 0, 0, 25); nameBtn.BackgroundColor3 = Color3.fromRGB(0,0,0,0); nameBtn.Text = "  " .. player.DisplayName; nameBtn.TextColor3 = Color3.new(1,1,1); nameBtn.Font = Enum.Font.GothamMedium; nameBtn.TextSize = 12; nameBtn.TextXAlignment = Enum.TextXAlignment.Left; nameBtn.Parent = row
-                nameBtn.MouseButton1Click:Connect(function() CurrentTarget = player.UserId; PlayClick() end)
+                -- Clicking name sets them as the Single Player Tracker target
+                nameBtn.MouseButton1Click:Connect(function() 
+                    Settings.SearchTargetName = player.DisplayName
+                    TargetSearchBox.Text = player.DisplayName
+                    PlayClick() 
+                end)
                 local btnRow = Instance.new("Frame"); btnRow.Size = UDim2.new(1, 0, 0, 30); btnRow.Position = UDim2.new(0, 0, 1, -30); btnRow.BackgroundTransparency = 1; btnRow.Parent = row
                 local btnLayout = Instance.new("UIListLayout"); btnLayout.FillDirection = Enum.FillDirection.Horizontal; btnLayout.Padding = UDim.new(0, 4); btnLayout.Parent = btnRow
                 local function MiniBtn(text, color, func) local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(56, 25); b.BackgroundColor3 = color; b.Text = text; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 9; b.AutoButtonColor = false; b.Parent = btnRow; Corner(b, 4); b.MouseButton1Click:Connect(func) end
-                MiniBtn("Target", ToggleOnColor, function() CurrentTarget = player.UserId; PlayClick() end)
+                -- REMOVED: MiniBtn("Target", ...)
                 MiniBtn("Teleport", Accent, function() if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then LocalPlayer.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0) end; PlayClick() end)
                 MiniBtn("Spectate", Color3.fromRGB(65, 145, 255), function() SpectatingPlayer = player; SpectateExitBtn.Visible = true; cam.CameraType = Enum.CameraType.Scriptable; SpectateYaw = 0; SpectatePitch = 0.3; SpectateDistance = 12; PlayClick() end)
                 MiniBtn("Copy ID", Color3.fromRGB(100, 100, 110), function() pcall(setclipboard, tostring(player.UserId)); PlayClick() end)
@@ -426,6 +438,29 @@ task.spawn(function()
         end
     end
     PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
+
+    -- NEW: SINGLE PLAYER TRACKER CHANNEL
+    CreateSection(PlayersPage, "SINGLE PLAYER TRACKER")
+    Label(PlayersPage, "Type a name to apply ESP only to them.", 10, Color3.fromRGB(145, 145, 155)).Size = UDim2.new(1, 0, 0, 20)
+    local TargetSearchBox = Instance.new("TextBox")
+    TargetSearchBox.Size = UDim2.new(1, 0, 0, 36)
+    TargetSearchBox.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
+    TargetSearchBox.PlaceholderText = "Type player name..."
+    TargetSearchBox.PlaceholderColor3 = Color3.fromRGB(100, 100, 120)
+    TargetSearchBox.Text = Settings.SearchTargetName
+    TargetSearchBox.TextColor3 = Accent
+    TargetSearchBox.Font = Enum.Font.GothamBold
+    TargetSearchBox.TextSize = 12
+    TargetSearchBox.BorderSizePixel = 0
+    TargetSearchBox.Parent = PlayersPage
+    Corner(TargetSearchBox, 8)
+    TargetSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        Settings.SearchTargetName = TargetSearchBox.Text
+    end)
+    
+    CreateToggle(PlayersPage, "Chams for Target", "TargetChams")
+    CreateToggle(PlayersPage, "Tracer for Target", "TargetTracer")
+    CreateToggle(PlayersPage, "Box for Target", "TargetBox")
 
     CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams")
     CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Nearest)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
@@ -445,8 +480,10 @@ task.spawn(function()
     CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip"); CreateToggle(MiscPage, "Speed Hack", "SpeedHack"); CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200)
     CreateToggle(MiscPage, "No Fall Damage", "NoFallDamage"); CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
     CreateToggle(MiscPage, "FPS Booster (Max Performance)", "FPSBooster")
+    
     CreateSection(MiscPage, "OPENER BUTTON")
-    CreateNumberInput(MiscPage, "Button Size (30-120)", "ButtonSize", 30, 120, UpdateButtonSize)
+    -- FIXED: Range 10-100, updates live
+    CreateNumberInput(MiscPage, "Button Size (10-100)", "ButtonSize", 10, 100, UpdateButtonSize)
 
     CreateSection(AdvancedPage, "COMBAT"); CreateToggle(AdvancedPage, "Auto-Target Nearest", "AutoTargetNearest"); CreateToggle(AdvancedPage, "Target Highlight", "TargetHighlight"); CreateToggle(AdvancedPage, "ESP Preview", "ESPPreview"); CreateNumberInput(AdvancedPage, "Auto-Target Range", "AutoTargetRange", 20, 2000)
 
@@ -472,7 +509,16 @@ task.spawn(function()
     -- ===== FLOATING OPEN BUTTON (resizable) =====
     local ToggleGui = Instance.new("ScreenGui"); ToggleGui.Name = "H3AD_SH0T_TOGGLE"; ToggleGui.ResetOnSpawn = false; ToggleGui.IgnoreGuiInset = true; ToggleGui.DisplayOrder = 100001; ToggleGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; ToggleGui.Parent = PlayerGui
     FloatingButton = Instance.new("TextButton"); FloatingButton.AnchorPoint = Vector2.new(0, 0.5); FloatingButton.Position = UDim2.new(0, 20, 0.5, 0); FloatingButton.BackgroundColor3 = Color3.fromRGB(20, 20, 28); FloatingButton.Text = "H3"; FloatingButton.TextColor3 = Accent; FloatingButton.Font = Enum.Font.GothamBlack; FloatingButton.AutoButtonColor = false; FloatingButton.Active = true; FloatingButton.Parent = ToggleGui; Corner(FloatingButton, 99); FloatingStroke = Stroke(FloatingButton, Accent, 2)
+    
+    UpdateButtonSize = function()
+        if not FloatingButton then return end
+        local s = math.clamp(Settings.ButtonSize or 50, 10, 100)
+        FloatingButton.Size = UDim2.fromOffset(s, s)
+        FloatingButton.TextSize = math.max(10, s * 0.35)
+        if FloatingStroke then FloatingStroke.Thickness = math.max(1, s * 0.05) end
+    end
     UpdateButtonSize()
+
     do
         local fbDragging, fbDragInput, fbDragStart, fbStartPos = false, nil, nil, nil
         FloatingButton.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then fbDragging = true; fbDragInput = input; fbDragStart = input.Position; fbStartPos = FloatingButton.Position end end)
@@ -492,7 +538,7 @@ task.spawn(function()
     LocalPlayer.CharacterAdded:Connect(function(char) SetupNoFall(char:WaitForChild("Humanoid", 5)) end)
     if LocalPlayer.Character then SetupNoFall(LocalPlayer.Character:FindFirstChildOfClass("Humanoid")) end
 
-    -- ===== GHOST ESP FIX: clean up when a player leaves =====
+    -- ===== GHOST ESP FIX =====
     Players.PlayerRemoving:Connect(function(player)
         local uid = player.UserId
         local entry = PlayerEsp[uid]
@@ -595,17 +641,43 @@ task.spawn(function()
                 if not tracked then entry.holder.Visible = false; blip.Visible = false; if entry.cham and entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; return end
                 local distStuds = myRoot and (root.Position - myRoot.Position).Magnitude or 0
                 if not Settings.ESPPreview then if Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; return end; if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; return end end
-                local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget); local isNearest = (player == nearestPlayer); local color = isTarget and HighlightColor or Accent
-                if Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) then if not entry.cham or not entry.cham.Parent then entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char; entry.chamColor = nil end; local finalColor = color; if Settings.AutoHighlightNearest and isNearest and not isTarget then finalColor = HighlightColor end; if entry.chamColor ~= finalColor then entry.cham.FillColor = finalColor; entry.chamColor = finalColor end else if entry.cham then if entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; entry.chamColor = nil end end
+                
+                -- SINGLE PLAYER TRACKER LOGIC
+                local isSearchedTarget = (Settings.SearchTargetName ~= "" and player.DisplayName == Settings.SearchTargetName)
+                local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
+                local isNearest = (player == nearestPlayer)
+                
+                -- Determine color: Gold if searched target, otherwise standard logic
+                local color = Accent
+                if isSearchedTarget then color = HighlightColor
+                elseif isTarget then color = HighlightColor
+                end
+
+                -- Chams Logic (Includes Single Player Tracker)
+                if Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) or (Settings.TargetChams and isSearchedTarget) then
+                    if not entry.cham or not entry.cham.Parent then
+                        entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char
+                        entry.chamColor = nil
+                    end
+                    local finalColor = color
+                    if entry.chamColor ~= finalColor then entry.cham.FillColor = finalColor; entry.chamColor = finalColor end
+                else
+                    if entry.cham then if entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; entry.chamColor = nil end
+                end
+
                 if Settings.Radar and myRoot then local rel = root.Position - myRoot.Position; local yaw = math.atan2(-camFwd.X, -camFwd.Z); local cosY, sinY = math.cos(-yaw), math.sin(-yaw); local rx = (rel.X * cosY - rel.Z * sinY) / math.max(1, Settings.RadarRange) * (Settings.RadarSize/2); local rz = (rel.X * sinY + rel.Z * cosY) / math.max(1, Settings.RadarRange) * (Settings.RadarSize/2); local mag = math.sqrt(rx * rx + rz * rz); local maxR = (Settings.RadarSize/2) - 4; if mag > maxR then rx = rx / mag * maxR; rz = rz / mag * maxR end; blip.Visible = true; blip.Position = UDim2.new(0.5, rx, 0.5, rz); blip.BackgroundColor3 = color else blip.Visible = false end
                 local alpha = 1 - math.exp(-math.clamp(Settings.Smoothness, 1, 60) * dt); entry.smoothPos = entry.smoothPos and entry.smoothPos:Lerp(root.Position, alpha) or root.Position
                 local topWorld = (head and head.Position or (entry.smoothPos + Vector3.new(0, 2.5, 0))) + Vector3.new(0, 0.6, 0); local botWorld = entry.smoothPos - Vector3.new(0, 3, 0)
                 local rootScreen, rootOnScreen = cam:WorldToViewportPoint(entry.smoothPos); local topScreen = cam:WorldToViewportPoint(topWorld); local botScreen = cam:WorldToViewportPoint(botWorld)
                 if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; return end
                 entry.holder.Visible = true; local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500); local boxWidth = math.clamp(boxHeight * 0.58, 10, 350); local centerX = rootScreen.X; local centerY = (topScreen.Y + botScreen.Y) * 0.5; local useCorners = Settings.CornerBoxes and not Settings.Boxes
-                entry.box.Visible = Settings.Boxes and not useCorners
-                if Settings.Boxes and not useCorners then entry.box.Size = UDim2.fromOffset(boxWidth, boxHeight); entry.box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, centerY - boxHeight * 0.5); entry.boxStroke.Color = color; entry.boxStroke.Thickness = Settings.BoxThickness end
+                
+                -- Box Logic (Includes Single Player Tracker)
+                local showBox = Settings.Boxes or (Settings.TargetBox and isSearchedTarget)
+                entry.box.Visible = showBox and not useCorners
+                if showBox and not useCorners then entry.box.Size = UDim2.fromOffset(boxWidth, boxHeight); entry.box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, centerY - boxHeight * 0.5); entry.boxStroke.Color = color; entry.boxStroke.Thickness = Settings.BoxThickness end
                 if useCorners then local cl = Settings.CornerBoxLength; local t = Settings.BoxThickness; local x = centerX - boxWidth * 0.5; local y = centerY - boxHeight * 0.5; DrawCorner(entry.corners.TL_v, entry.corners.TL_h, x, y, boxWidth, boxHeight, cl, t, color, false, false); DrawCorner(entry.corners.TR_v, entry.corners.TR_h, x + boxWidth, y, boxWidth, boxHeight, cl, t, color, false, true); DrawCorner(entry.corners.BL_v, entry.corners.BL_h, x, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, false); DrawCorner(entry.corners.BR_v, entry.corners.BR_h, x + boxWidth, y + boxHeight, boxWidth, boxHeight, cl, t, color, true, true) else for _, c in pairs(entry.corners) do c.Visible = false end end
+                
                 entry.hpBack.Visible = Settings.HealthBar
                 if Settings.HealthBar then local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1); local barW = Settings.HealthBarWidth; entry.hpBack.Size = UDim2.fromOffset(barW, boxHeight); entry.hpBack.Position = UDim2.fromOffset(centerX - boxWidth * 0.5 - barW - 4, centerY - boxHeight * 0.5); entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio) end
                 local showWeapon = Settings.WeaponESP or (Settings.NearestWeaponESP and isNearest); local showBackpack = Settings.BackpackESP or (Settings.NearestBackpackESP and isNearest)
@@ -614,7 +686,13 @@ task.spawn(function()
                 entry.infoLabel.Visible = (#lines > 0); if #lines > 0 then entry.infoLabel.Text = table.concat(lines, " | "); entry.infoLabel.TextSize = Settings.DistanceTextSize; entry.infoLabel.TextColor3 = color; entry.infoLabel.Size = UDim2.fromOffset(math.max(boxWidth + 40, 120), 22); entry.infoLabel.Position = UDim2.fromOffset(centerX - entry.infoLabel.Size.X.Offset * 0.5, centerY + boxHeight * 0.5 + 3) end
                 if Settings.AccountAgeESP then local age = player.AccountAge; local ageText = age < 365 and age .. "d" or math.floor(age/365) .. "y"; entry.ageLabel.Visible = true; entry.ageLabel.Text = ageText; entry.ageLabel.Size = UDim2.fromOffset(40, 14); entry.ageLabel.Position = UDim2.fromOffset(centerX - 20, topScreen.Y - 16) else entry.ageLabel.Visible = false end
                 if Settings.HeadDots and head then local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position); if headOnScreen and headScreen.Z > 0 then entry.headDot.Visible = true; entry.headDot.Size = UDim2.fromOffset(Settings.HeadDotSize, Settings.HeadDotSize); entry.headDot.Position = UDim2.fromOffset(headScreen.X, headScreen.Y); entry.headDot.BackgroundColor3 = color else entry.headDot.Visible = false end else entry.headDot.Visible = false end
-                if Settings.Lines or (Settings.AutoTracerNearest and isNearest) then local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y); local tracerColor = color; if Settings.AutoTracerNearest and isNearest and not Settings.TargetHighlight then tracerColor = HighlightColor end; DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, tracerColor, Settings.TracerTransparency) else entry.tracer.Visible = false end
+                
+                -- Tracer Logic (Includes Single Player Tracker)
+                if Settings.Lines or (Settings.AutoTracerNearest and isNearest) or (Settings.TargetTracer and isSearchedTarget) then 
+                    local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y)
+                    DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, color, Settings.TracerTransparency) 
+                else entry.tracer.Visible = false end
+                
                 for _, bLine in ipairs(entry.boneLines) do bLine.Visible = false end
                 if Settings.Skeleton then local bones = char:FindFirstChild("UpperTorso") and R15Bones or R6Bones; local lineIdx = 0; for _, pair in ipairs(bones) do if lineIdx >= #entry.boneLines then break end; local pA = char:FindFirstChild(pair[1]); local pB = char:FindFirstChild(pair[2]); if pA and pB and pA:IsA("BasePart") and pB:IsA("BasePart") then local sA, visA = cam:WorldToViewportPoint(pA.Position); local sB, visB = cam:WorldToViewportPoint(pB.Position); if visA and visB and sA.Z > 0 and sB.Z > 0 then lineIdx = lineIdx + 1; DrawLineFrame(entry.boneLines[lineIdx], Vector2.new(sA.X, sA.Y), Vector2.new(sB.X, sB.Y), Settings.SkeletonThickness, color, 0.1) end end end end
                 end)
