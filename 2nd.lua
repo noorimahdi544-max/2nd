@@ -29,8 +29,9 @@ local Defaults = {
 	Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
 	DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
 	NoFallDamage = false, PlayerChams = false, ShowToasts = true,
-	-- NEW FEATURES
+	-- NEW NEAREST-ONLY FEATURES
 	AutoHighlightNearest = false, AutoTracerNearest = false, BackpackESP = false,
+	NearestItemESP = false, NearestBackpackESP = false, NearestWeaponESP = false,
 }
 local Settings = {}
 for k, v in pairs(Defaults) do Settings[k] = v end
@@ -289,19 +290,9 @@ end
 local function RemoveItemHighlight(obj)
 	if ItemHighlights[obj] then pcall(function() ItemHighlights[obj]:Destroy() end); ItemHighlights[obj] = nil end
 end
-workspace.DescendantAdded:Connect(function(obj) if Settings.ItemESP and IsWeaponOrTool(obj) then AddItemHighlight(obj) end end)
+-- Create highlights if EITHER global or nearest-only is on
+workspace.DescendantAdded:Connect(function(obj) if (Settings.ItemESP or Settings.NearestItemESP) and IsWeaponOrTool(obj) then AddItemHighlight(obj) end end)
 workspace.DescendantRemoving:Connect(function(obj) RemoveItemHighlight(obj) end)
-local function ClearAllItemHighlights() for obj in pairs(ItemHighlights) do RemoveItemHighlight(obj) end end
-local function ScanAllItems()
-	task.spawn(function()
-		local count = 0
-		for _, obj in ipairs(workspace:GetDescendants()) do
-			if IsWeaponOrTool(obj) then AddItemHighlight(obj) end
-			count = count + 1
-			if count % 100 == 0 then task.wait() end
-		end
-	end)
-end
 
 local TargetLaserLine = Instance.new("Frame"); TargetLaserLine.AnchorPoint = Vector2.new(0.5, 0.5); TargetLaserLine.BorderSizePixel = 0; TargetLaserLine.BackgroundColor3 = Accent; TargetLaserLine.BackgroundTransparency = 0.3; TargetLaserLine.ZIndex = 5; TargetLaserLine.Parent = Overlay; Stroke(TargetLaserLine, Accent, 1)
 
@@ -331,7 +322,7 @@ local function CreateEspObjects(userId)
 	local tracer = Instance.new("Frame"); tracer.AnchorPoint = Vector2.new(0.5,0.5); tracer.BorderSizePixel = 0; tracer.Parent = holder
 	local headDot = Instance.new("Frame"); headDot.AnchorPoint = Vector2.new(0.5,0.5); headDot.BorderSizePixel = 0; headDot.Visible = false; headDot.Parent = holder; Corner(headDot, 99)
 	local boneLines = {}; for i = 1, 16 do local bLine = Instance.new("Frame"); bLine.AnchorPoint = Vector2.new(0.5,0.5); bLine.BorderSizePixel = 0; bLine.Parent = holder; boneLines[i] = bLine end
-	local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, ageLabel = ageLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil, cham = nil, chamColor = nil, weaponName = nil, weaponTime = 0 }; PlayerEsp[userId] = entry; return entry
+	local entry = { holder = holder, box = box, boxStroke = boxStroke, corners = corners, hpBack = hpBack, hpFill = hpFill, infoLabel = infoLabel, ageLabel = ageLabel, tracer = tracer, headDot = headDot, boneLines = boneLines, smoothPos = nil, cham = nil, chamColor = nil, weaponName = nil, weaponTime = 0, backpackNames = nil }; PlayerEsp[userId] = entry; return entry
 end
 
 -- ===== PAGE CONTENT =====
@@ -373,9 +364,18 @@ local function RefreshPlayers()
 end
 PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
 
-CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams"); CreateToggle(VisualsPage, "Item ESP (Dropped)", "ItemESP")
-CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Nearest)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Weapon ESP (Held)", "WeaponESP"); CreateToggle(VisualsPage, "Backpack ESP", "BackpackESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
-CreateSection(VisualsPage, "AUTO FEATURES"); CreateToggle(VisualsPage, "Auto Highlight Nearest", "AutoHighlightNearest"); CreateToggle(VisualsPage, "Auto Tracer Nearest", "AutoTracerNearest")
+CreateSection(VisualsPage, "VISUALS"); CreateToggle(VisualsPage, "Tracers", "Lines"); CreateToggle(VisualsPage, "Player Names", "Names"); CreateToggle(VisualsPage, "Skeleton ESP", "Skeleton"); CreateToggle(VisualsPage, "Team Info", "Teams"); CreateToggle(VisualsPage, "Player Chams (Wallhack)", "PlayerChams")
+CreateSection(VisualsPage, "PLAYER INFO"); CreateToggle(VisualsPage, "Directional Arrows (Nearest)", "DirectionalArrows"); CreateToggle(VisualsPage, "Account Age Tag", "AccountAgeESP"); CreateToggle(VisualsPage, "Target Laser", "TargetLaser")
+CreateSection(VisualsPage, "GLOBAL ESP (All Players)"); CreateToggle(VisualsPage, "Weapon Held (All)", "WeaponESP"); CreateToggle(VisualsPage, "Backpack (All)", "BackpackESP"); CreateToggle(VisualsPage, "Dropped Items (All)", "ItemESP")
+
+-- NEW AUTO TARGET CHANNEL
+CreateSection(VisualsPage, "AUTO TARGET & NEAREST ESP")
+CreateToggle(VisualsPage, "Auto Highlight Nearest", "AutoHighlightNearest")
+CreateToggle(VisualsPage, "Auto Tracer Nearest", "AutoTracerNearest")
+CreateToggle(VisualsPage, "Weapon Held (Nearest Only)", "NearestWeaponESP")
+CreateToggle(VisualsPage, "Backpack (Nearest Only)", "NearestBackpackESP")
+CreateToggle(VisualsPage, "Dropped Items (Nearest Only)", "NearestItemESP")
+
 CreateSection(VisualsPage, "CONFIGURATION"); CreateNumberInput(VisualsPage, "Tracer Thickness", "TracerThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Skeleton Thickness", "SkeletonThickness", 0.1, 8); CreateNumberInput(VisualsPage, "Smoothness", "Smoothness", 1, 60)
 
 CreateSection(BoxesPage, "BOX ESP"); CreateToggle(BoxesPage, "Enable Boxes", "Boxes"); CreateToggle(BoxesPage, "Corner Boxes", "CornerBoxes"); CreateNumberInput(BoxesPage, "Box Thickness", "BoxThickness", 0.5, 6); CreateNumberInput(BoxesPage, "Corner Length", "CornerBoxLength", 6, 40)
@@ -539,7 +539,7 @@ Connect(RunService.RenderStepped, function(dt)
 
 	-- Find nearest player for Auto Features & Arrow
 	local nearestPlayer, nearestDist = nil, math.huge
-	if Settings.AutoHighlightNearest or Settings.AutoTracerNearest or Settings.DirectionalArrows then
+	if Settings.AutoHighlightNearest or Settings.AutoTracerNearest or Settings.DirectionalArrows or Settings.NearestItemESP or Settings.NearestBackpackESP or Settings.NearestWeaponESP then
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= LocalPlayer then
 				local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -563,7 +563,6 @@ Connect(RunService.RenderStepped, function(dt)
 				local dotR = toTarget:Dot(camRight)
 				local targetRot = math.deg(math.atan2(dotR, dotF)) - 90
 				
-				-- Smooth angle interpolation
 				local diff = targetRot - currentArrowRot
 				while diff > 180 do diff = diff - 360 end
 				while diff < -180 do diff = diff + 360 end
@@ -574,8 +573,38 @@ Connect(RunService.RenderStepped, function(dt)
 				TargetArrow.Rotation = currentArrowRot
 				taBody.BackgroundColor3 = Accent; taHead.BackgroundColor3 = Accent
 			else
-				currentArrowRot = 0 -- Reset when on screen
+				currentArrowRot = 0
 			end
+		end
+	end
+
+	-- DROPPED ITEM ESP LOGIC (Global vs Nearest Only)
+	local showGlobalItems = Settings.ItemESP
+	local showNearestItems = Settings.NearestItemESP and nearestPlayer and nearestPlayer.Character and nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
+	
+	for obj, highlight in pairs(ItemHighlights) do
+		if not obj.Parent then ItemHighlights[obj] = nil; continue end
+		
+		if showGlobalItems then
+			highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0
+		elseif showNearestItems then
+			local pos = nil
+			if obj:IsA("BasePart") then pos = obj.Position
+			elseif obj:FindFirstChild("Handle") and obj.Handle:IsA("BasePart") then pos = obj.Handle.Position
+			elseif obj:IsA("Model") and obj.PrimaryPart then pos = obj.PrimaryPart.Position end
+			
+			if pos then
+				local dist = (pos - nearestPlayer.Character.HumanoidRootPart.Position).Magnitude
+				if dist < 60 then -- 60 stud radius around nearest player
+					highlight.FillTransparency = 0.4; highlight.OutlineTransparency = 0
+				else
+					highlight.FillTransparency = 1; highlight.OutlineTransparency = 1
+				end
+			else
+				highlight.FillTransparency = 1; highlight.OutlineTransparency = 1
+			end
+		else
+			highlight.FillTransparency = 1; highlight.OutlineTransparency = 1
 		end
 	end
 
@@ -598,7 +627,7 @@ Connect(RunService.RenderStepped, function(dt)
 				local isNearest = (player == nearestPlayer)
 				local color = isTarget and HighlightColor or Accent
 
-				-- Chams Logic (Manual + Auto Highlight Nearest)
+				-- Chams Logic
 				if Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) then
 					if not entry.cham or not entry.cham.Parent then
 						entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char
@@ -649,19 +678,20 @@ Connect(RunService.RenderStepped, function(dt)
 					entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio)
 				end
 
-				-- Weapon & Backpack ESP
-				local weaponName = entry.weaponName
-				local backpackNames = entry.backpackNames
-				if Settings.WeaponESP or Settings.BackpackESP then
+				-- Weapon & Backpack Logic (Global vs Nearest Only)
+				local showWeapon = Settings.WeaponESP or (Settings.NearestWeaponESP and isNearest)
+				local showBackpack = Settings.BackpackESP or (Settings.NearestBackpackESP and isNearest)
+				
+				if showWeapon or showBackpack then
 					entry.weaponTime = entry.weaponTime + dt
 					if entry.weaponTime >= 0.25 then
 						entry.weaponTime = 0
-						if Settings.WeaponESP then
+						if showWeapon then
 							local tool = char:FindFirstChildOfClass("Tool")
 							entry.weaponName = tool and tool.Name or nil
 						else entry.weaponName = nil end
 						
-						if Settings.BackpackESP then
+						if showBackpack then
 							local bp = player:FindFirstChildOfClass("Backpack")
 							local bpTools = {}
 							if bp then
@@ -672,16 +702,16 @@ Connect(RunService.RenderStepped, function(dt)
 							entry.backpackNames = #bpTools > 0 and table.concat(bpTools, ", ") or nil
 						else entry.backpackNames = nil end
 					end
-					weaponName = entry.weaponName
-					backpackNames = entry.backpackNames
-				else entry.weaponName = nil; entry.backpackNames = nil end
+				else
+					entry.weaponName = nil; entry.backpackNames = nil
+				end
 
 				local lines = {}
 				if Settings.Names then table.insert(lines, player.DisplayName) end
 				if Settings.Teams then table.insert(lines, "[" .. (player.Team and player.Team.Name or "NO TEAM") .. "]") end
 				if Settings.HealthText then table.insert(lines, "HP: " .. math.floor(hum.Health)) end
-				if weaponName then table.insert(lines, "[ " .. weaponName .. " ]") end
-				if backpackNames then table.insert(lines, "BP: " .. backpackNames) end
+				if entry.weaponName then table.insert(lines, "[ " .. entry.weaponName .. " ]") end
+				if entry.backpackNames then table.insert(lines, "BP: " .. entry.backpackNames) end
 				if Settings.Distance then local dVal = (Settings.DistanceUnit == "METERS") and (distStuds * 0.28) or distStuds; local distText = dVal >= 1000 and string.format("%dk", math.floor(dVal / 1000)) or (dVal >= 100 and string.format("%d", math.floor(dVal)) or string.format("%.1f", dVal)); table.insert(lines, distText .. " " .. ((Settings.DistanceUnit == "METERS") and "m" or "st")) end
 				if Settings.SpeedESP then local vel = root.Velocity; table.insert(lines, string.format("%.0f st/s", math.sqrt(vel.X * vel.X + vel.Z * vel.Z))) end
 				entry.infoLabel.Visible = (#lines > 0)
@@ -691,7 +721,7 @@ Connect(RunService.RenderStepped, function(dt)
 
 				if Settings.HeadDots and head then local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position); if headOnScreen and headScreen.Z > 0 then entry.headDot.Visible = true; entry.headDot.Size = UDim2.fromOffset(Settings.HeadDotSize, Settings.HeadDotSize); entry.headDot.Position = UDim2.fromOffset(headScreen.X, headScreen.Y); entry.headDot.BackgroundColor3 = color else entry.headDot.Visible = false end else entry.headDot.Visible = false end
 
-				-- Tracer Logic (Manual + Auto Tracer Nearest)
+				-- Tracer Logic
 				if Settings.Lines or (Settings.AutoTracerNearest and isNearest) then
 					local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y)
 					local tracerColor = color
