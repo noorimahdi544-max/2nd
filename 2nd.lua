@@ -620,11 +620,12 @@ task.spawn(function()
         local nearestPlayer, nearestDist = nil, math.huge
         if Settings.AutoHighlightNearest or Settings.AutoTracerNearest or Settings.DirectionalArrows or Settings.NearestItemESP or Settings.NearestBackpackESP or Settings.NearestWeaponESP then for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart"); if r and myRoot then local d = (r.Position - myRoot.Position).Magnitude; if d < nearestDist then nearestDist = d; nearestPlayer = p end end end end end
 
-        -- Find Searched Target Player for Single Tracker
+        -- Find Searched Target Player for Single Tracker (Case-insensitive)
         local searchedTargetPlayer = nil
-        if Settings.TargetItemESP and Settings.SearchTargetName ~= "" then
+        if (Settings.TargetChams or Settings.TargetTracer or Settings.TargetBox or Settings.TargetWeaponESP or Settings.TargetBackpackESP or Settings.TargetItemESP) and Settings.SearchTargetName ~= "" then
+            local targetName = string.lower(Settings.SearchTargetName)
             for _, p in ipairs(Players:GetPlayers()) do
-                if p.DisplayName == Settings.SearchTargetName then
+                if string.lower(p.DisplayName) == targetName or string.lower(p.Name) == targetName then
                     searchedTargetPlayer = p
                     break
                 end
@@ -672,14 +673,15 @@ task.spawn(function()
 
         for _, player in ipairs(Players:GetPlayers()) do
             if player ~= LocalPlayer then
-                pcall(function()
                 local entry = PlayerEsp[player.UserId] or CreateEspObjects(player.UserId); local blip = GetRadarBlip(player.UserId); local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local root = char and char:FindFirstChild("HumanoidRootPart"); local head = char and char:FindFirstChild("Head")
                 local tracked = char and hum and hum.Health > 0 and root and cam
-                if not tracked then entry.holder.Visible = false; blip.Visible = false; if entry.cham and entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; return end
+                if not tracked then entry.holder.Visible = false; blip.Visible = false; if entry.cham and entry.cham.Parent then entry.cham:Destroy() end; entry.cham = nil; continue end
                 local distStuds = myRoot and (root.Position - myRoot.Position).Magnitude or 0
-                if not Settings.ESPPreview then if Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; return end; if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; return end end
+                if not Settings.ESPPreview then if Settings.HideTeammates and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then entry.holder.Visible = false; blip.Visible = false; continue end; if Settings.MaxDistance > 0 and distStuds > Settings.MaxDistance then entry.holder.Visible = false; blip.Visible = false; continue end end
                 
-                local isSearchedTarget = (Settings.SearchTargetName ~= "" and player.DisplayName == Settings.SearchTargetName)
+                -- FIXED: Case-insensitive matching for Single Player Tracker
+                local targetName = string.lower(Settings.SearchTargetName)
+                local isSearchedTarget = (targetName ~= "" and (string.lower(player.DisplayName) == targetName or string.lower(player.Name) == targetName))
                 local isTarget = (Settings.TargetHighlight and player.UserId == CurrentTarget)
                 local isNearest = (player == nearestPlayer)
                 
@@ -688,6 +690,7 @@ task.spawn(function()
                 elseif isTarget then color = HighlightColor
                 end
 
+                -- Chams Logic (Includes Single Player Tracker)
                 if Settings.PlayerChams or (Settings.AutoHighlightNearest and isNearest) or (Settings.TargetChams and isSearchedTarget) then
                     if not entry.cham or not entry.cham.Parent then
                         entry.cham = Instance.new("Highlight"); entry.cham.Name = "H3Highlight"; entry.cham.OutlineColor = Color3.new(1,1,1); entry.cham.FillTransparency = 0.6; entry.cham.OutlineTransparency = 0; entry.cham.Parent = char; entry.chamColor = nil
@@ -702,9 +705,10 @@ task.spawn(function()
                 local alpha = 1 - math.exp(-math.clamp(Settings.Smoothness, 1, 60) * dt); entry.smoothPos = entry.smoothPos and entry.smoothPos:Lerp(root.Position, alpha) or root.Position
                 local topWorld = (head and head.Position or (entry.smoothPos + Vector3.new(0, 2.5, 0))) + Vector3.new(0, 0.6, 0); local botWorld = entry.smoothPos - Vector3.new(0, 3, 0)
                 local rootScreen, rootOnScreen = cam:WorldToViewportPoint(entry.smoothPos); local topScreen = cam:WorldToViewportPoint(topWorld); local botScreen = cam:WorldToViewportPoint(botWorld)
-                if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; return end
+                if not rootOnScreen or rootScreen.Z <= 0 then entry.holder.Visible = false; continue end
                 entry.holder.Visible = true; local boxHeight = math.clamp(math.abs(botScreen.Y - topScreen.Y), 14, 500); local boxWidth = math.clamp(boxHeight * 0.58, 10, 350); local centerX = rootScreen.X; local centerY = (topScreen.Y + botScreen.Y) * 0.5; local useCorners = Settings.CornerBoxes and not Settings.Boxes
                 
+                -- Box Logic (Includes Single Player Tracker)
                 local showBox = Settings.Boxes or (Settings.TargetBox and isSearchedTarget)
                 entry.box.Visible = showBox and not useCorners
                 if showBox and not useCorners then entry.box.Size = UDim2.fromOffset(boxWidth, boxHeight); entry.box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, centerY - boxHeight * 0.5); entry.boxStroke.Color = color; entry.boxStroke.Thickness = Settings.BoxThickness end
@@ -713,6 +717,7 @@ task.spawn(function()
                 entry.hpBack.Visible = Settings.HealthBar
                 if Settings.HealthBar then local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1); local barW = Settings.HealthBarWidth; entry.hpBack.Size = UDim2.fromOffset(barW, boxHeight); entry.hpBack.Position = UDim2.fromOffset(centerX - boxWidth * 0.5 - barW - 4, centerY - boxHeight * 0.5); entry.hpFill.Size = UDim2.new(1, 0, ratio, 0); entry.hpFill.Position = UDim2.new(0, 0, 1 - ratio, 0); entry.hpFill.BackgroundColor3 = Color3.fromRGB(255, 65, 80):Lerp(Color3.fromRGB(75, 230, 125), ratio) end
                 
+                -- Weapon & Backpack Logic (Includes Single Player Tracker)
                 local showWeapon = Settings.WeaponESP or (Settings.NearestWeaponESP and isNearest) or (Settings.TargetWeaponESP and isSearchedTarget)
                 local showBackpack = Settings.BackpackESP or (Settings.NearestBackpackESP and isNearest) or (Settings.TargetBackpackESP and isSearchedTarget)
                 
@@ -723,6 +728,7 @@ task.spawn(function()
                 if Settings.AccountAgeESP then local age = player.AccountAge; local ageText = age < 365 and age .. "d" or math.floor(age/365) .. "y"; entry.ageLabel.Visible = true; entry.ageLabel.Text = ageText; entry.ageLabel.Size = UDim2.fromOffset(40, 14); entry.ageLabel.Position = UDim2.fromOffset(centerX - 20, topScreen.Y - 16) else entry.ageLabel.Visible = false end
                 if Settings.HeadDots and head then local headScreen, headOnScreen = cam:WorldToViewportPoint(head.Position); if headOnScreen and headScreen.Z > 0 then entry.headDot.Visible = true; entry.headDot.Size = UDim2.fromOffset(Settings.HeadDotSize, Settings.HeadDotSize); entry.headDot.Position = UDim2.fromOffset(headScreen.X, headScreen.Y); entry.headDot.BackgroundColor3 = color else entry.headDot.Visible = false end else entry.headDot.Visible = false end
                 
+                -- Tracer Logic (Includes Single Player Tracker)
                 if Settings.Lines or (Settings.AutoTracerNearest and isNearest) or (Settings.TargetTracer and isSearchedTarget) then 
                     local startPt = Settings.Animated and Vector2.new(vpSize.X * 0.5 + math.sin(os.clock() * 4) * 80, vpSize.Y) or Vector2.new(vpSize.X * 0.5, vpSize.Y)
                     DrawLineFrame(entry.tracer, startPt, Vector2.new(centerX, centerY + boxHeight * 0.5), Settings.TracerThickness, color, Settings.TracerTransparency) 
@@ -730,7 +736,6 @@ task.spawn(function()
                 
                 for _, bLine in ipairs(entry.boneLines) do bLine.Visible = false end
                 if Settings.Skeleton then local bones = char:FindFirstChild("UpperTorso") and R15Bones or R6Bones; local lineIdx = 0; for _, pair in ipairs(bones) do if lineIdx >= #entry.boneLines then break end; local pA = char:FindFirstChild(pair[1]); local pB = char:FindFirstChild(pair[2]); if pA and pB and pA:IsA("BasePart") and pB:IsA("BasePart") then local sA, visA = cam:WorldToViewportPoint(pA.Position); local sB, visB = cam:WorldToViewportPoint(pB.Position); if visA and visB and sA.Z > 0 and sB.Z > 0 then lineIdx = lineIdx + 1; DrawLineFrame(entry.boneLines[lineIdx], Vector2.new(sA.X, sA.Y), Vector2.new(sB.X, sB.Y), Settings.SkeletonThickness, color, 0.1) end end end end
-                end)
             end
         end
     end)
