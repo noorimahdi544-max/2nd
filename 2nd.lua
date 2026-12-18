@@ -67,9 +67,6 @@ task.spawn(function()
     local DefaultWidth, DefaultHeight = 480, 360
     local CurrentWidth, CurrentHeight = DefaultWidth, DefaultHeight
     local FloatingButton, FloatingStroke, UpdateButtonSize = nil, nil, nil
-    
-    -- GRAB SYSTEM VARIABLES
-    local GrabbedPlayers = {}
 
     local ClickSound = Instance.new("Sound"); ClickSound.SoundId = "rbxassetid://5938900983"; ClickSound.Volume = 0.3; ClickSound.Parent = SoundService
     local function PlayClick() pcall(function() SoundService:PlayLocalSound(ClickSound) end) end
@@ -220,50 +217,6 @@ task.spawn(function()
     Players.PlayerAdded:Connect(HookPlayerChat)
     if TextChatService then pcall(function() TextChatService.OnIncomingMessage = function(message) if Settings.ChatSpy then local sender = message.TextSource; if sender then AddChatMessage(sender.Name, message.Text) end end; return message end end) end
 
-    -- ===== GRAB FUNCTIONS =====
-    local function DropPlayer(player)
-        if not player then return end
-        local grab = GrabbedPlayers[player.UserId]
-        if grab then
-            if grab.bp then grab.bp:Destroy() end
-            if grab.bg then grab.bg:Destroy() end
-            GrabbedPlayers[player.UserId] = nil
-            if PlayerListScroll.Visible then RefreshPlayers() end -- Update button text
-        end
-    end
-
-    local function GrabPlayer(player)
-        if not player or not player.Character then return end
-        if GrabbedPlayers[player.UserId] then 
-            DropPlayer(player)
-            return 
-        end
-        
-        local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-        local targetRoot = player.Character:FindFirstChild("HumanoidRootPart")
-        
-        if myRoot and targetRoot then
-            local bp = Instance.new("BodyPosition")
-            bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bp.P = 15000
-            bp.D = 1000
-            bp.Position = targetRoot.Position
-            
-            local bg = Instance.new("BodyGyro")
-            bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-            bg.P = 15000
-            bg.D = 1000
-            bg.CFrame = targetRoot.CFrame
-            
-            bp.Parent = targetRoot
-            bg.Parent = targetRoot
-            
-            GrabbedPlayers[player.UserId] = { bp = bp, bg = bg, root = targetRoot }
-            ShowToast("Grabbed " .. player.DisplayName)
-            if PlayerListScroll.Visible then RefreshPlayers() end
-        end
-    end
-
     CreateSection(PlayersPage, "PLAYER LIST")
     local PlayerListScroll = Instance.new("ScrollingFrame"); PlayerListScroll.Size = UDim2.new(1, 0, 0, 200); PlayerListScroll.BackgroundTransparency = 1; PlayerListScroll.BorderSizePixel = 0; PlayerListScroll.ScrollBarThickness = 4; PlayerListScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayerListScroll.Parent = PlayersPage; PlayerListScroll.ScrollBarImageColor3 = Accent; AddListLayout(PlayerListScroll)
     local PlayerSearch = Instance.new("TextBox"); PlayerSearch.Size = UDim2.new(1, 0, 0, 36); PlayerSearch.BackgroundColor3 = Color3.fromRGB(22, 22, 30); PlayerSearch.PlaceholderText = "Search players..."; PlayerSearch.PlaceholderColor3 = Color3.fromRGB(100, 100, 120); PlayerSearch.Text = ""; PlayerSearch.TextColor3 = Color3.new(1,1,1); PlayerSearch.Font = Enum.Font.GothamMedium; PlayerSearch.TextSize = 12; PlayerSearch.BorderSizePixel = 0; PlayerSearch.Parent = PlayersPage; Corner(PlayerSearch, 8)
@@ -293,10 +246,8 @@ task.spawn(function()
                 local nameBtn = Instance.new("TextButton"); nameBtn.Size = UDim2.new(1, 0, 0, 25); nameBtn.BackgroundColor3 = Color3.fromRGB(0,0,0,0); nameBtn.Text = "  " .. player.DisplayName; nameBtn.TextColor3 = Color3.new(1,1,1); nameBtn.Font = Enum.Font.GothamMedium; nameBtn.TextSize = 12; nameBtn.TextXAlignment = Enum.TextXAlignment.Left; nameBtn.Parent = row
                 nameBtn.MouseButton1Click:Connect(function() Settings.SearchTargetName = player.DisplayName; PlayClick() end)
                 local btnRow = Instance.new("Frame"); btnRow.Size = UDim2.new(1, 0, 0, 30); btnRow.Position = UDim2.new(0, 0, 1, -30); btnRow.BackgroundTransparency = 1; btnRow.Parent = row
-                local btnLayout = Instance.new("UIListLayout"); btnLayout.FillDirection = Enum.FillDirection.Horizontal; btnLayout.Padding = UDim.new(0, 2); btnLayout.Parent = btnRow
-                
-                -- Slightly smaller buttons to fit 5
-                local function MiniBtn(text, color, func) local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(52, 25); b.BackgroundColor3 = color; b.Text = text; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 9; b.AutoButtonColor = false; b.Parent = btnRow; Corner(b, 4); b.MouseButton1Click:Connect(func) end
+                local btnLayout = Instance.new("UIListLayout"); btnLayout.FillDirection = Enum.FillDirection.Horizontal; btnLayout.Padding = UDim.new(0, 4); btnLayout.Parent = btnRow
+                local function MiniBtn(text, color, func) local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(56, 25); b.BackgroundColor3 = color; b.Text = text; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 9; b.AutoButtonColor = false; b.Parent = btnRow; Corner(b, 4); b.MouseButton1Click:Connect(func) end
                 
                 MiniBtn("Teleport", Accent, function() if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then LocalPlayer.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 5, 0) end; PlayClick() end)
                 MiniBtn("Spectate", Color3.fromRGB(65, 145, 255), function() SpectatingPlayer = player; SpectateExitBtn.Visible = true; cam.CameraType = Enum.CameraType.Scriptable; SpectateYaw = 0; SpectatePitch = 0.3; SpectateDistance = 12; PlayClick() end)
@@ -308,15 +259,11 @@ task.spawn(function()
                     ProfileAgeLabel.Text = "Age: " .. ageYears .. "y " .. ageDays .. "d (" .. player.AccountAge .. " days)"; ProfileTeamLabel.Text = "Team: " .. (player.Team and player.Team.Name or "No Team")
                     PlayClick() 
                 end)
-                
-                -- GRAB BUTTON
-                local isGrabbing = GrabbedPlayers[player.UserId] ~= nil
-                MiniBtn(isGrabbing and "Drop" or "Grab", isGrabbing and Color3.fromRGB(200, 50, 50) or Color3.fromRGB(255, 140, 0), function() GrabPlayer(player) end)
             end
         end
     end
     PlayerSearch:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
-    Players.PlayerAdded:Connect(SafeRefresh); Players.PlayerRemoving:Connect(function(p) DropPlayer(p); SafeRefresh() end)
+    Players.PlayerAdded:Connect(SafeRefresh); Players.PlayerRemoving:Connect(SafeRefresh)
 
     CreateSection(PlayersPage, "SINGLE PLAYER TRACKER"); Label(PlayersPage, "Type a name to apply ESP only to them.", 10, Color3.fromRGB(145, 145, 155)).Size = UDim2.new(1, 0, 0, 20)
     local TargetSearchBox = Instance.new("TextBox"); TargetSearchBox.Size = UDim2.new(1, 0, 0, 36); TargetSearchBox.BackgroundColor3 = Color3.fromRGB(22, 22, 30); TargetSearchBox.PlaceholderText = "Type player name..."; TargetSearchBox.PlaceholderColor3 = Color3.fromRGB(100, 100, 120); TargetSearchBox.Text = Settings.SearchTargetName; TargetSearchBox.TextColor3 = Accent; TargetSearchBox.Font = Enum.Font.GothamBold; TargetSearchBox.TextSize = 12; TargetSearchBox.BorderSizePixel = 0; TargetSearchBox.Parent = PlayersPage; Corner(TargetSearchBox, 8)
@@ -435,7 +382,6 @@ task.spawn(function()
     if LocalPlayer.Character then SetupNoFall(LocalPlayer.Character:FindFirstChildOfClass("Humanoid")) end
 
     Players.PlayerRemoving:Connect(function(player)
-        DropPlayer(player)
         local uid = player.UserId; local entry = PlayerEsp[uid]
         if entry then if entry.holder and entry.holder.Parent then entry.holder:Destroy() end; PlayerEsp[uid] = nil end
         local blip = RadarBlips[uid]; if blip and blip.Parent then blip:Destroy() end; RadarBlips[uid] = nil
@@ -466,21 +412,6 @@ task.spawn(function()
         local wantFOV = Settings.FOVEnabled and Settings.FOVValue or 70; if wantFOV ~= lastFOV then cam.FieldOfView = wantFOV; lastFOV = wantFOV end
         if ToastFrame.Visible and os.clock() > ToastEndTime and not ToastAnimating then ToastAnimating = true; TweenService:Create(ToastFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, 20), BackgroundTransparency = 1 }):Play(); task.delay(0.3, function() ToastFrame.Visible = false; ToastAnimating = false end) end
 
-        -- UPDATE GRABS (Move grabbed players with you)
-        local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if myRoot then
-            for uid, grab in pairs(GrabbedPlayers) do
-                if grab.root and grab.root.Parent then
-                    -- Keep them 5 studs in front of you, slightly elevated
-                    local targetPos = myRoot.Position + myRoot.CFrame.LookVector * 5 + Vector3.new(0, 2, 0)
-                    grab.bp.Position = targetPos
-                    grab.bg.CFrame = myRoot.CFrame
-                else
-                    DropPlayer(Players:GetPlayerByUserId(uid))
-                end
-            end
-        end
-
         CrosshairFrame.Visible = Settings.Crosshair
         local col = Settings.CrosshairColor == "ACCENT" and Accent or (Settings.CrosshairColor == "WHITE" and Color3.new(1,1,1) or (Settings.CrosshairColor == "GREEN" and Color3.fromRGB(75,230,125) or (Settings.CrosshairColor == "RED" and Color3.fromRGB(255,65,80) or Color3.fromRGB(70,220,255))))
         local isCross = (Settings.CrosshairStyle == "CROSS"); ChTop.Visible = isCross; ChBottom.Visible = isCross; ChLeft.Visible = isCross; ChRight.Visible = isCross
@@ -495,7 +426,8 @@ task.spawn(function()
         if FPSValue ~= lastFPS or #Players:GetPlayers() ~= lastPlayerCount then local hudParts = {}; if Settings.FPS then table.insert(hudParts, "FPS: " .. tostring(FPSValue)) end; if Settings.PlayerCounter then table.insert(hudParts, "PLAYERS: " .. tostring(#Players:GetPlayers())) end; if Settings.PingDisplay then table.insert(hudParts, "PING: 0ms") end; HudStatsLabel.Text = table.concat(hudParts, "  |  "); lastFPS = FPSValue; lastPlayerCount = #Players:GetPlayers() end
         RadarFrame.Visible = Settings.Radar; RadarFrame.Size = UDim2.fromOffset(Settings.RadarSize, Settings.RadarSize)
 
-        if myRoot and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then if Settings.Noclip then for _, part in pairs(LocalPlayer.Character:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end; LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = Settings.SpeedHack and Settings.SpeedValue or 16 end
+        local myChar = LocalPlayer.Character; local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart"); local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+        if myRoot and myHum then if Settings.Noclip then for _, part in pairs(myChar:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end; myHum.WalkSpeed = Settings.SpeedHack and Settings.SpeedValue or 16 end
 
         if Settings.AutoTargetNearest and myRoot then local closestDist, closestPlayer = Settings.AutoTargetRange, nil; for _, player in ipairs(Players:GetPlayers()) do if player ~= LocalPlayer then local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then local dist = (root.Position - myRoot.Position).Magnitude; if dist < closestDist then closestDist = dist; closestPlayer = player end end end end; if closestPlayer then CurrentTarget = closestPlayer.UserId end end
 
