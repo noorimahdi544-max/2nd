@@ -1,4 +1,3 @@
-
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -40,7 +39,6 @@ task.spawn(function()
         ChatSpy = true, FPSBooster = false, ButtonSize = 50,
         SearchTargetName = "", TargetChams = false, TargetTracer = false, TargetBox = false,
         TargetWeaponESP = false, TargetBackpackESP = false, TargetItemESP = false,
-        -- NEW FEATURES
         HitSound = false, AutoRespawn = false, AutoRejoin = false,
         SuperJump = false, BunnyHop = false, LowGravity = false, WalkOnWater = false,
         XRay = false, RemoveParticles = false, NoFog = false,
@@ -441,58 +439,68 @@ task.spawn(function()
         end
     end
 
-    -- ===== OPTIMIZED FEATURE LOGIC (No per-frame lag) =====
-    local function ApplyCharacterFeatures(char)
-        if not char then return end
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        local head = char:FindFirstChild("Head")
-
-        if head then
-            head.Transparency = Settings.Headless and 1 or 0
-            local face = head:FindFirstChild("face")
-            if face then face.Transparency = Settings.Headless and 1 or 0 end
-        end
-
-        local targetTransparency = Settings.Invisible and 1 or 0
-        for _, part in pairs(char:GetDescendants()) do
-            if part:IsA("BasePart") or part:IsA("MeshPart") then
-                if not (Settings.Headless and part == head) then
-                    part.Transparency = targetTransparency
-                end
-            end
-        end
+    -- ===== FIXED CHARACTER FEATURES (Applied every frame to prevent game overrides) =====
+    local function ApplyCharacterFeatures()
+        local myChar = LocalPlayer.Character
+        if not myChar then return end
+        local hum = myChar:FindFirstChildOfClass("Humanoid")
+        local head = myChar:FindFirstChild("Head")
 
         if hum then
-            if Settings.GiantMode then hum.HeadScale = 2; hum.BodyDepthScale = 2; hum.BodyHeightScale = 2; hum.BodyWidthScale = 2
-            elseif Settings.TinyMode then hum.HeadScale = 0.5; hum.BodyDepthScale = 0.5; hum.BodyHeightScale = 0.5; hum.BodyWidthScale = 0.5
-            else hum.HeadScale = 1; hum.BodyDepthScale = 1; hum.BodyHeightScale = 1; hum.BodyWidthScale = 1 end
+            -- Giant/Tiny Mode (Forced every frame)
+            if Settings.GiantMode then
+                hum.HeadScale = 2; hum.BodyDepthScale = 2; hum.BodyHeightScale = 2; hum.BodyWidthScale = 2
+            elseif Settings.TinyMode then
+                hum.HeadScale = 0.5; hum.BodyDepthScale = 0.5; hum.BodyHeightScale = 0.5; hum.BodyWidthScale = 0.5
+            else
+                hum.HeadScale = 1; hum.BodyDepthScale = 1; hum.BodyHeightScale = 1; hum.BodyWidthScale = 1
+            end
             
+            -- Super Jump
             hum.JumpPower = Settings.SuperJump and 150 or 50
             hum.UseJumpPower = true
         end
+
+        if head then
+            -- Headless
+            local targetHeadTransparency = Settings.Headless and 1 or 0
+            if head.Transparency ~= targetHeadTransparency then head.Transparency = targetHeadTransparency end
+            local face = head:FindFirstChild("face")
+            if face then
+                local targetFaceTransparency = Settings.Headless and 1 or 0
+                if face.Transparency ~= targetFaceTransparency then face.Transparency = targetFaceTransparency end
+            end
+        end
+
+        -- Invisible (Optimized: only runs if toggled)
+        if Settings.Invisible then
+            for _, part in pairs(myChar:GetDescendants()) do
+                if part:IsA("BasePart") or part:IsA("MeshPart") then
+                    if not (Settings.Headless and part == head) then
+                        if part.Transparency ~= 1 then part.Transparency = 1 end
+                    end
+                end
+            end
+        end
     end
 
+    -- Hook for Hit Sound & Auto Respawn
     LocalPlayer.CharacterAdded:Connect(function(char)
-        char:WaitForChild("Humanoid")
-        task.wait(0.2)
-        ApplyCharacterFeatures(char)
-        
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            local lastHealth = hum.Health
-            hum.HealthChanged:Connect(function(health)
-                if health < lastHealth and Settings.HitSound then PlayHitSound() end
-                lastHealth = health
-            end)
-            hum.Died:Connect(function()
-                if Settings.AutoRespawn then
-                    task.wait(1.5)
-                    pcall(function() LocalPlayer:LoadCharacter() end)
-                end
-            end)
-        end
+        local hum = char:WaitForChild("Humanoid")
+        local lastHealth = hum.Health
+        hum.HealthChanged:Connect(function(health)
+            if health < lastHealth and Settings.HitSound then PlayHitSound() end
+            lastHealth = health
+        end)
+        hum.Died:Connect(function()
+            if Settings.AutoRespawn then
+                task.wait(1.5)
+                pcall(function() LocalPlayer:LoadCharacter() end)
+            end
+        end)
     end)
 
+    -- Hook for Walk on Water & Remove Particles (Event-based, no lag)
     workspace.DescendantAdded:Connect(function(obj)
         if Settings.WalkOnWater and obj:IsA("BasePart") and obj.Material == Enum.Material.Water then
             obj.CanCollide = true
@@ -505,6 +513,10 @@ task.spawn(function()
     local lastFPS, lastPlayerCount = 0, 0; local lastFOV = nil; local itemCheckTimer = 0; local hudUpdateTimer = 0
     Connect(RunService.RenderStepped, function(dt)
         if not Running then return end
+        
+        -- Run Character Features every frame
+        ApplyCharacterFeatures()
+
         if Settings.Rainbow then Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1); RecomputeAccent() end
         FrameCount = FrameCount + 1; FPSTimer = FPSTimer + dt; if FPSTimer >= 1 then FPSValue = FrameCount; FrameCount = 0; FPSTimer = 0 end
         
