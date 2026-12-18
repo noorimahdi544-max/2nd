@@ -19,18 +19,18 @@ task.spawn(function()
         Lines = true, Names = false, Skeleton = true, Teams = false, Animated = false,
         FPS = true, PlayerCounter = true, TracerThickness = 1.6, TracerTransparency = 0,
         SkeletonThickness = 1.5, Smoothness = 24, Boxes = false, BoxThickness = 1.5,
-        BoxColorMode = "ACCENT", HealthBar = false, HealthText = false, HealthBarWidth = 4,
+        HealthBar = false, HealthText = false, HealthBarWidth = 4,
         Distance = false, DistanceUnit = "STUDS", DistanceTextSize = 11, MaxDistance = 0,
         HideTeammates = false, EnemyTeamESP = false, Radar = false, RadarSize = 140, RadarRange = 150,
         GUIScale = 1, Theme = "RED", Title = "H3AD SH0T",
         Rainbow = false, RainbowSpeed = 1, CustomColor = "", Toasts = true,
-        Watermark = true, LayoutMode = "AUTO", Crosshair = false,
+        Watermark = true, Crosshair = false,
         CrosshairStyle = "CROSS", CrosshairColor = "ACCENT", CrosshairSize = 8,
         CrosshairGap = 4, CrosshairThickness = 2, FOVEnabled = false, FOVValue = 90,
-        AntiAFK = false, SpeedESP = false, HeadDots = false, HeadDotSize = 5,
+        SpeedESP = false, HeadDots = false, HeadDotSize = 5,
         CornerBoxes = false, CornerBoxLength = 14, AutoTargetNearest = false,
         AutoTargetRange = 500, DistanceAlert = false, DistanceAlertRange = 30,
-        TargetHighlight = false, AutoRefreshList = false, PingDisplay = false, ESPPreview = false,
+        TargetHighlight = false, PingDisplay = false, ESPPreview = false,
         Noclip = false, SpeedHack = false, SpeedValue = 50, ItemESP = false,
         DirectionalArrows = false, AccountAgeESP = false, WeaponESP = false, TargetLaser = false,
         NoFallDamage = false, PlayerChams = false, ShowToasts = true,
@@ -39,10 +39,7 @@ task.spawn(function()
         ChatSpy = true, FPSBooster = false, ButtonSize = 50,
         SearchTargetName = "", TargetChams = false, TargetTracer = false, TargetBox = false,
         TargetWeaponESP = false, TargetBackpackESP = false, TargetItemESP = false,
-        HitSound = false, AutoRespawn = false, AutoRejoin = false,
-        SuperJump = false, BunnyHop = false, LowGravity = false, WalkOnWater = false,
-        XRay = false, RemoveParticles = false, NoFog = false,
-        Spinbot = false, Headless = false, Invisible = false, GiantMode = false, TinyMode = false,
+        HitSound = false, AutoRespawn = false,
     }
     local Settings = {}
     for k, v in pairs(Defaults) do Settings[k] = v end
@@ -202,34 +199,15 @@ task.spawn(function()
         NavButtons[name] = { Button = btn, Indicator = indicator }; return btn
     end
     
-    local DashboardPage = CreatePage("DASHBOARD"); local PlayersPage = CreatePage("PLAYERS"); local VisualsPage = CreatePage("VISUALS"); local BoxesPage = CreatePage("BOXES"); local HealthPage = CreatePage("HEALTH"); local DistancePage = CreatePage("DISTANCE"); local FiltersPage = CreatePage("FILTERS"); local RadarPage = CreatePage("RADAR"); local HudPage = CreatePage("HUD"); local MiscPage = CreatePage("MISC"); local KeybindsPage = CreatePage("KEYBINDS"); local ConfigPage = CreatePage("CONFIG"); local LogPage = CreatePage("LOG"); local SettingsPage = CreatePage("SETTINGS"); local DebugPage = CreatePage("DEBUG"); local IntelPage = CreatePage("INTEL")
-    local CombatPage = CreatePage("COMBAT"); local MovementPage = CreatePage("MOVEMENT"); local WorldPage = CreatePage("WORLD"); local FunPage = CreatePage("FUN")
+    local DashboardPage = CreatePage("DASHBOARD"); local PlayersPage = CreatePage("PLAYERS"); local VisualsPage = CreatePage("VISUALS"); local BoxesPage = CreatePage("BOXES"); local HealthPage = CreatePage("HEALTH"); local DistancePage = CreatePage("DISTANCE"); local FiltersPage = CreatePage("FILTERS"); local RadarPage = CreatePage("RADAR"); local HudPage = CreatePage("HUD"); local MiscPage = CreatePage("MISC"); local KeybindsPage = CreatePage("KEYBINDS"); local ConfigPage = CreatePage("CONFIG"); local LogPage = CreatePage("LOG"); local SettingsPage = CreatePage("SETTINGS"); local DebugPage = CreatePage("DEBUG"); local IntelPage = CreatePage("INTEL"); local CombatPage = CreatePage("COMBAT")
     
-    for _, name in ipairs({ "DASHBOARD", "PLAYERS", "VISUALS", "BOXES", "HEALTH", "DISTANCE", "FILTERS", "RADAR", "HUD", "MISC", "COMBAT", "MOVEMENT", "WORLD", "FUN", "KEYBINDS", "CONFIG", "INTEL", "LOG", "SETTINGS", "DEBUG" }) do CreateNav(name) end
+    for _, name in ipairs({ "DASHBOARD", "PLAYERS", "VISUALS", "BOXES", "HEALTH", "DISTANCE", "FILTERS", "RADAR", "HUD", "MISC", "COMBAT", "KEYBINDS", "CONFIG", "INTEL", "LOG", "SETTINGS", "DEBUG" }) do CreateNav(name) end
     for n, b in pairs(NavButtons) do local isCurrent = (n == "DASHBOARD"); b.Indicator.Visible = isCurrent; b.Button.BackgroundColor3 = isCurrent and Color3.fromRGB(30, 30, 40) or Color3.fromRGB(20, 20, 28); b.Button.TextColor3 = isCurrent and Color3.new(1,1,1) or Color3.fromRGB(160, 160, 175); Pages[n].Visible = isCurrent end
 
-    -- ===== NEW TABS CONTENT =====
+    -- ===== COMBAT TAB (Simplified - only working features) =====
     CreateSection(CombatPage, "COMBAT FEATURES")
     CreateToggle(CombatPage, "Hit Sound (On Damage)", "HitSound")
     CreateToggle(CombatPage, "Auto Respawn", "AutoRespawn")
-    
-    CreateSection(MovementPage, "MOVEMENT FEATURES")
-    CreateToggle(MovementPage, "Super Jump", "SuperJump")
-    CreateToggle(MovementPage, "Bunny Hop", "BunnyHop")
-    CreateToggle(MovementPage, "Low Gravity", "LowGravity")
-    CreateToggle(MovementPage, "Walk on Water", "WalkOnWater")
-
-    CreateSection(WorldPage, "WORLD FEATURES")
-    CreateToggle(WorldPage, "X-Ray Vision (Bright)", "XRay")
-    CreateToggle(WorldPage, "Remove Particles", "RemoveParticles")
-    CreateToggle(WorldPage, "No Fog (Infinite View)", "NoFog")
-
-    CreateSection(FunPage, "FUN & TROLLING")
-    CreateToggle(FunPage, "Spinbot", "Spinbot")
-    CreateToggle(FunPage, "Headless", "Headless")
-    CreateToggle(FunPage, "Invisible", "Invisible")
-    CreateToggle(FunPage, "Giant Mode", "GiantMode")
-    CreateToggle(FunPage, "Tiny Mode", "TinyMode")
 
     -- ===== DASHBOARD & INTEL =====
     CreateSection(DashboardPage, "OVERVIEW"); Label(DashboardPage, "Welcome to H3AD SH0T", 18, Color3.new(1,1,1), Enum.Font.GothamBold).Size = UDim2.new(1, 0, 0, 30)
@@ -322,7 +300,7 @@ task.spawn(function()
     CreateSection(MiscPage, "SESSION & MOVEMENT")
     CreateToggle(MiscPage, "Change Camera FOV", "FOVEnabled"); CreateNumberInput(MiscPage, "FOV Value (Zoom)", "FOVValue", 40, 120)
     CreateToggle(MiscPage, "Noclip (Walk through walls)", "Noclip"); CreateToggle(MiscPage, "Speed Hack", "SpeedHack"); CreateNumberInput(MiscPage, "Speed Value", "SpeedValue", 16, 200)
-    CreateToggle(MiscPage, "No Fall Damage", "NoFallDamage"); CreateToggle(MiscPage, "Anti-AFK", "AntiAFK")
+    CreateToggle(MiscPage, "No Fall Damage", "NoFallDamage")
     CreateToggle(MiscPage, "FPS Booster (Max Performance)", "FPSBooster")
     CreateSection(MiscPage, "OPENER BUTTON"); CreateNumberInput(MiscPage, "Button Size (10-100)", "ButtonSize", 10, 100, UpdateButtonSize)
 
@@ -439,52 +417,7 @@ task.spawn(function()
         end
     end
 
-    -- ===== FIXED CHARACTER FEATURES (Applied every frame to prevent game overrides) =====
-    local function ApplyCharacterFeatures()
-        local myChar = LocalPlayer.Character
-        if not myChar then return end
-        local hum = myChar:FindFirstChildOfClass("Humanoid")
-        local head = myChar:FindFirstChild("Head")
-
-        if hum then
-            -- Giant/Tiny Mode (Forced every frame)
-            if Settings.GiantMode then
-                hum.HeadScale = 2; hum.BodyDepthScale = 2; hum.BodyHeightScale = 2; hum.BodyWidthScale = 2
-            elseif Settings.TinyMode then
-                hum.HeadScale = 0.5; hum.BodyDepthScale = 0.5; hum.BodyHeightScale = 0.5; hum.BodyWidthScale = 0.5
-            else
-                hum.HeadScale = 1; hum.BodyDepthScale = 1; hum.BodyHeightScale = 1; hum.BodyWidthScale = 1
-            end
-            
-            -- Super Jump
-            hum.JumpPower = Settings.SuperJump and 150 or 50
-            hum.UseJumpPower = true
-        end
-
-        if head then
-            -- Headless
-            local targetHeadTransparency = Settings.Headless and 1 or 0
-            if head.Transparency ~= targetHeadTransparency then head.Transparency = targetHeadTransparency end
-            local face = head:FindFirstChild("face")
-            if face then
-                local targetFaceTransparency = Settings.Headless and 1 or 0
-                if face.Transparency ~= targetFaceTransparency then face.Transparency = targetFaceTransparency end
-            end
-        end
-
-        -- Invisible (Optimized: only runs if toggled)
-        if Settings.Invisible then
-            for _, part in pairs(myChar:GetDescendants()) do
-                if part:IsA("BasePart") or part:IsA("MeshPart") then
-                    if not (Settings.Headless and part == head) then
-                        if part.Transparency ~= 1 then part.Transparency = 1 end
-                    end
-                end
-            end
-        end
-    end
-
-    -- Hook for Hit Sound & Auto Respawn
+    -- Hit Sound & Auto Respawn Hook
     LocalPlayer.CharacterAdded:Connect(function(char)
         local hum = char:WaitForChild("Humanoid")
         local lastHealth = hum.Health
@@ -500,27 +433,13 @@ task.spawn(function()
         end)
     end)
 
-    -- Hook for Walk on Water & Remove Particles (Event-based, no lag)
-    workspace.DescendantAdded:Connect(function(obj)
-        if Settings.WalkOnWater and obj:IsA("BasePart") and obj.Material == Enum.Material.Water then
-            obj.CanCollide = true
-        end
-        if Settings.RemoveParticles and (obj:IsA("ParticleEmitter") or obj:IsA("Beam") or obj:IsA("Trail")) then
-            obj.Enabled = false
-        end
-    end)
-
     local lastFPS, lastPlayerCount = 0, 0; local lastFOV = nil; local itemCheckTimer = 0; local hudUpdateTimer = 0
     Connect(RunService.RenderStepped, function(dt)
         if not Running then return end
-        
-        -- Run Character Features every frame
-        ApplyCharacterFeatures()
-
         if Settings.Rainbow then Accent = Color3.fromHSV((os.clock() * Settings.RainbowSpeed * 0.25) % 1, 0.8, 1); RecomputeAccent() end
         FrameCount = FrameCount + 1; FPSTimer = FPSTimer + dt; if FPSTimer >= 1 then FPSValue = FrameCount; FrameCount = 0; FPSTimer = 0 end
         
-        -- FIXED: Force HUD update every 0.5s
+        -- Force HUD update every 0.5s
         hudUpdateTimer = hudUpdateTimer + dt
         if hudUpdateTimer >= 0.5 then
             hudUpdateTimer = 0
@@ -535,18 +454,6 @@ task.spawn(function()
         
         local wantFOV = Settings.FOVEnabled and Settings.FOVValue or 70; if wantFOV ~= lastFOV then cam.FieldOfView = wantFOV; lastFOV = wantFOV end
         if ToastFrame.Visible and os.clock() > ToastEndTime and not ToastAnimating then ToastAnimating = true; TweenService:Create(ToastFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, 20), BackgroundTransparency = 1 }):Play(); task.delay(0.3, function() ToastFrame.Visible = false; ToastAnimating = false end) end
-
-        -- Lightweight World Features
-        Lighting.FogEnd = Settings.NoFog and 100000 or 1000
-        workspace.Gravity = Settings.LowGravity and 50 or 196.2
-        
-        if Settings.XRay then
-            Lighting.Brightness = 2
-            Lighting.ColorShift_Top = Color3.fromRGB(255, 255, 255)
-        else
-            Lighting.Brightness = 1
-            Lighting.ColorShift_Top = Color3.fromRGB(0, 0, 0)
-        end
 
         CrosshairFrame.Visible = Settings.Crosshair
         local col = Settings.CrosshairColor == "ACCENT" and Accent or (Settings.CrosshairColor == "WHITE" and Color3.new(1,1,1) or (Settings.CrosshairColor == "GREEN" and Color3.fromRGB(75,230,125) or (Settings.CrosshairColor == "RED" and Color3.fromRGB(255,65,80) or Color3.fromRGB(70,220,255))))
@@ -564,16 +471,6 @@ task.spawn(function()
         if myRoot and myHum then 
             if Settings.Noclip then for _, part in pairs(myChar:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
             myHum.WalkSpeed = Settings.SpeedHack and Settings.SpeedValue or 16 
-            
-            -- Bunny Hop
-            if Settings.BunnyHop and myHum.FloorMaterial ~= Enum.Material.Air then
-                myHum:ChangeState(Enum.HumanoidStateType.Jumping)
-            end
-        end
-
-        -- Spinbot (Safe)
-        if Settings.Spinbot and myRoot then
-            myRoot.CFrame = myRoot.CFrame * CFrame.Angles(0, math.rad(20), 0)
         end
 
         if Settings.AutoTargetNearest and myRoot then local closestDist, closestPlayer = Settings.AutoTargetRange, nil; for _, player in ipairs(Players:GetPlayers()) do if player ~= LocalPlayer then local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then local dist = (root.Position - myRoot.Position).Magnitude; if dist < closestDist then closestDist = dist; closestPlayer = player end end end end; if closestPlayer then CurrentTarget = closestPlayer.UserId end end
